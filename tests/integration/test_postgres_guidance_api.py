@@ -162,8 +162,10 @@ def test_digitalocean_catalog_explains_tls_for_both_editions(guidance_api):
     guide = next(item for item in profiles if item["id"] == "digitalocean")
     standard = next(step for step in guide["steps"] if "Standard Edition" in step)
     advanced = next(step for step in guide["steps"] if "Advanced Edition" in step)
-    assert "download" in standard and "sslrootcert" in standard
-    assert "sslrootcert=system" in advanced and "libpq 16" in advanced
+    assert "download" in standard
+    assert "sslrootcert" in standard
+    assert "sslrootcert=system" in advanced
+    assert "libpq 16" in advanced
     assert "leave the CA upload and path fields empty" in advanced
     assert "sslmode=verify-full" in guide["tls"]
 
