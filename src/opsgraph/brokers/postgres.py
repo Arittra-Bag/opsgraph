@@ -400,7 +400,7 @@ class PsycopgReadOnlyExecutor:
                 raise ConnectorUnavailable("PostgreSQL connector is unavailable") from None
             connector = psycopg.connect
         try:
-            return connector(
+            connection = connector(
                 self._dsn,
                 autocommit=True,
                 connect_timeout=self._connect_timeout_seconds,
@@ -411,6 +411,15 @@ class PsycopgReadOnlyExecutor:
                 "PostgreSQL connection failed",
                 diagnostic_code=classify_postgres_failure(exc, connecting=True),
             ) from None
+        info = getattr(connection, "info", None)
+        if info is not None and info.parameter_status("client_encoding") == "SQL_ASCII":
+            with suppress(Exception):
+                connection.close()
+            raise ConnectorUnavailable(
+                "PostgreSQL client encoding SQL_ASCII is unsupported.",
+                diagnostic_code="unsupported_client_encoding",
+            )
+        return connection
 
     @staticmethod
     def _validate_transport(dsn: str, *, allow_insecure_remote: bool) -> None:
