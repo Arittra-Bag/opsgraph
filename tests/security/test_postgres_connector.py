@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from types import SimpleNamespace
 
 import pytest
 
@@ -85,6 +86,30 @@ class FakeConnection:
 
     def close(self):
         self.closed = True
+
+
+@pytest.mark.parametrize(
+    ("operation", "options"),
+    [
+        ("discover_schemas", {}),
+        ("discover_tables", {"allowed_schemas": ("public",)}),
+        ("discover_snapshot", {"allowed_schemas": ("public",)}),
+        ("execute_readonly", {"sql": "SELECT * FROM public.example", "timeout_ms": 500}),
+    ],
+)
+def test_sql_ascii_client_is_rejected_before_inspection_or_reads(operation, options):
+    connection = FakeConnection()
+    connection.info = SimpleNamespace(parameter_status={"client_encoding": "SQL_ASCII"}.get)
+    executor = PsycopgReadOnlyExecutor(
+        "host=localhost dbname=example",
+        allowed_tables=("public.example",),
+        connector=lambda *_args, **_options: connection,
+    )
+    with pytest.raises(ConnectorUnavailable) as error:
+        getattr(executor, operation)(**options)
+    assert error.value.diagnostic_code == "unsupported_client_encoding"
+    assert connection.closed
+    assert not connection._cursor.executed
 
 
 class SchemaCursor(FakeCursor):
