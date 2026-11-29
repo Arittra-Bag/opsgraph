@@ -38,6 +38,26 @@ test('remote URIs gain verify-full while local proxy transport stays unchanged',
   assert.equal(verifiedURI('host=db.example port=5432'), 'host=db.example port=5432');
 });
 
+test('remote TLS normalization preserves libpq query escapes and replaces old SSL modes', () => {
+  const dsn = 'postgresql://reader@db.example:5432/db?sslrootcert=%2Fcerts%2FTest%20CA.pem&application_name=a+b%2Bc&sslmode=prefer&%73slmode=require';
+  assert.equal(
+    verifiedURI(dsn),
+    'postgresql://reader@db.example:5432/db?sslrootcert=%2Fcerts%2FTest%20CA.pem&application_name=a+b%2Bc&sslmode=verify-full',
+  );
+});
+
+test('saving a backend CA path encodes spaces and retains literal plus signs', async () => {
+  const f = fixture(async (_, options) => options?.method === 'PUT' ? { secret_ref: 'FIXTURE' } : {});
+  f.node('sourceDsn').value = 'postgresql://reader@db.example:5432/db?application_name=a+b&sslrootcert=old.pem';
+  f.node('sourceTlsCa').value = '/certs/Test CA+.pem';
+  await f.controller.saveConnection();
+  const [, options] = f.calls.find(([, request]) => request?.method === 'PUT');
+  assert.equal(
+    JSON.parse(options.body).dsn,
+    'postgresql://reader@db.example:5432/db?application_name=a+b&sslmode=verify-full&sslrootcert=%2Fcerts%2FTest%20CA%2B.pem',
+  );
+});
+
 test('provider logos use local known assets and unknown names cannot inject markup', () => {
   for (const host of ['local','self_hosted','supabase','neon','aws_rds','google_cloud_sql','azure','digitalocean']) {
     assert.match(icon(host), /^<img.*src="\/assets\/static\/provider-icons\//);
