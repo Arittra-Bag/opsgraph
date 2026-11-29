@@ -61,7 +61,9 @@ def test_unknown_diagnostic_code_never_echoes_input():
 def test_missing_client_certificate_guidance_names_private_files():
     diagnostic = connection_diagnostic("tls_client_certificate_required")
     steps = " ".join(diagnostic.steps)
-    assert "sslcert" in steps and "sslkey" in steps and "verify-full" in steps
+    assert "sslcert" in steps
+    assert "sslkey" in steps
+    assert "verify-full" in steps
 
 
 def test_client_certificate_rejection_text_is_used_only_at_connection_time():
