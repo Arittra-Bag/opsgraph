@@ -22,10 +22,12 @@ WORKDIR /app
 RUN useradd --create-home --uid 10001 opsgraph
 COPY pyproject.toml README.md ./
 COPY requirements.lock ./
+COPY scripts/pglast-wheel-links.html ./scripts/
 COPY src ./src
 COPY skillpacks ./skillpacks
 COPY policies ./policies
-RUN pip install --no-cache-dir --require-hashes -r requirements.lock && \
+RUN pip install --no-cache-dir --only-binary=:all: --require-hashes \
+      --find-links scripts/pglast-wheel-links.html -r requirements.lock && \
     pip install --no-cache-dir --no-deps .
 RUN mkdir -p /data && chown 10001:10001 /data
 USER 10001:10001

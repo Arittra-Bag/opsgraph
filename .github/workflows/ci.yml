@@ -197,6 +197,7 @@ jobs:
           --disable-pip-version-check
           --only-binary=:all:
           --require-hashes
+          --find-links scripts/pglast-wheel-links.html
           --dest ci-wheelhouse
           -r requirements.lock
       - name: Build, install, launch and maintain the native bundle

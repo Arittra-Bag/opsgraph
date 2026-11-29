@@ -61,13 +61,18 @@ The dependency download below is a separate, explicitly networked preparation
 step for the maintainer. Use only the unchanged, reviewed
 [`requirements.lock`](../../requirements.lock); it includes the runtime and
 provider extras. Do not add an index, relax hashes or fall back to source builds
-when a compatible wheel is missing. The native interpreter selects compatible
+when a compatible wheel is missing. The checked-in `--find-links` page lists
+original pglast wheel URLs and hashes from `uv.lock`, so pip can resolve the
+locked wheel even when the PyPI project index omits it. Pip still checks the
+selected wheel against `requirements.lock`. Keep the page in sync with both
+locks if the pglast pin changes. The native interpreter selects compatible
 cp311/ABI and macOS tags, including universal wheels where applicable.
 
 ```sh
 PIP_CONFIG_FILE=/dev/null python3.11 -I -m pip --isolated --disable-pip-version-check download \
   --index-url https://pypi.org/simple --only-binary=:all: --require-hashes \
-  --no-cache-dir --dest "$OPSGRAPH_RELEASE_DIR/wheelhouse" -r requirements.lock
+  --no-cache-dir --find-links scripts/pglast-wheel-links.html \
+  --dest "$OPSGRAPH_RELEASE_DIR/wheelhouse" -r requirements.lock
 ```
 
 If an already verified wheelhouse is supplied, reuse its exact bytes and skip
@@ -191,8 +196,9 @@ it does not assert that a dependency-license audit has already passed.
 
 [`deploy/container/Dockerfile`](../../deploy/container/Dockerfile) builds the
 application from source, not from the native release wheel. It has a pinned
-multiarchitecture Python base reference, installs the hashed runtime lock and
-then builds the source package. Its current pip build does not consume
+multiarchitecture Python base reference and uses the same binary-only pip
+options, pglast links and hashed runtime lock before building the source package.
+Its current pip build does not consume
 `requirements-build.lock`; do not claim it shares the constrained wheel-build
 toolchain or is offline.
 
