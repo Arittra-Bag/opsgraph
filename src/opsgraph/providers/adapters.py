@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib
+import re
 from collections.abc import Callable
 from typing import Any
 from urllib.parse import urlparse
@@ -303,11 +304,16 @@ class OpenAICompatibleProvider:
                 options["temperature"] = 0
             if self.config.reasoning_effort is not None:
                 options["reasoning_effort"] = self.config.reasoning_effort
+            if self.config.base_url == PROVIDER_DEFAULT_ENDPOINTS["openai"] and re.match(
+                r"^o[0-9]+(?:-|$)", self.config.model
+            ):
+                options["max_completion_tokens"] = self.config.max_output_tokens
+            else:
+                options["max_tokens"] = self.config.max_output_tokens
             response = client.chat.completions.create(
                 **options,
                 model=self.config.model,
                 messages=messages,
-                max_tokens=self.config.max_output_tokens,
                 timeout=self.config.timeout_seconds,
                 response_format={
                     "type": "json_schema",
