@@ -22,7 +22,7 @@ function fixture(width = 1280) {
   const hidden = [], auditCalls = [];
   const context = vm.createContext({ $, $$: () => [], state, document, viewState,
     window: { matchMedia: () => ({ matches: width <= 900 }) },
-    workOutcomes: { leaveView() { auditCalls.push('leave'); }, refresh() { auditCalls.push('refresh'); } },
+    workOutcomes: { viewChanged(name) { auditCalls.push(name); }, refresh() { auditCalls.push('refresh'); } },
     setHistoryHidden(value) { hidden.push(value); $('#historyPanel').hidden = value; },
   });
   vm.runInContext(source.slice(source.indexOf('  function showView('), source.indexOf('  function openDrawer(')), context);
@@ -53,7 +53,7 @@ test('navigation away cancels saved audit focus even when the app does not move 
   f.context.showView('work-outcomes', false);
   f.context.showView('sources', false);
   f.context.showView('work-outcomes', false);
-  assert.deepEqual(f.auditCalls, ['refresh', 'leave', 'refresh']);
+  assert.deepEqual(f.auditCalls, ['work-outcomes', 'refresh', 'sources', 'work-outcomes', 'refresh']);
   assert.equal(f.document.activeElement, null);
 });
 

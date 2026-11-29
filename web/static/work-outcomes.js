@@ -70,6 +70,7 @@
       $('mwHistory').querySelectorAll('button').forEach(node => { node.disabled = busy && !loadingSaved; });
     }
     function leaveView() { finishSavedFocus?.(); }
+    function viewChanged(name) { if (name !== 'work-outcomes') leaveView(); }
     function watchSavedFocus(button) {
       // Some browsers do not focus buttons on pointer activation.
       const initialFocus = doc.activeElement;
@@ -87,16 +88,17 @@
       };
     }
     function node(tag, value) { const element = doc.createElement(tag); element.textContent = value; return element; }
+    function historyButton(item) {
+      const scope = item.answer?.work_outcome?.scope || item.work_outcome;
+      const button = node('button', `${item.status} · ${scope.tenant_id} · checked through ${scope.as_of} · ${item.id}`);
+      button.type = 'button'; button.className = 'outcome-history secondary';
+      button.dataset.focusKey = `saved-audit:${item.id}`;
+      button.addEventListener('click', () => void load(item.id, button));
+      return button;
+    }
     function renderHistory() {
       preserveFocus(() => {
-        $('mwHistory').replaceChildren();
-        history.forEach(item => {
-          const scope = item.answer?.work_outcome?.scope || item.work_outcome;
-          const button = node('button', `${item.status} · ${scope.tenant_id} · checked through ${scope.as_of} · ${item.id}`);
-          button.type = 'button'; button.className = 'outcome-history secondary';
-          button.dataset.focusKey = `saved-audit:${item.id}`;
-          button.addEventListener('click', () => void load(item.id, button)); $('mwHistory').append(button);
-        });
+        $('mwHistory').replaceChildren(...history.map(historyButton));
         if (!history.length) text('mwHistory', 'No saved export audits yet.');
         controls();
       });
@@ -182,10 +184,10 @@
         else timer = schedule(() => void poll(id, token), 800);
         // Center clear of top chrome; avoid a scroll animation in either motion mode.
         if (title && doc.activeElement === title) title.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
-      } catch (failure) {
+      } catch (error_) {
         if (!current(token)) return;
         leaveView(); busy = loadingSaved = false; controls();
-        error(`${failure.message} Saved audit ${id} can be reopened using Refresh saved audits.`);
+        error(`${error_.message} Saved audit ${id} can be reopened using Refresh saved audits.`);
       }
     }
     async function load(id, button) {
@@ -252,7 +254,7 @@
       try { await request(`/api/runs/${id}/cancel`, { method: 'POST' }); if (current(token)) text('mwStatus', 'Cancellation requested; waiting for the backend to confirm.'); }
       catch (failure) { if (current(token)) { error(failure.message); controls(); } }
     });
-    reset(); return { connect, reset, refresh, load, leaveView };
+    reset(); return { connect, reset, refresh, load, viewChanged };
   }
   window.OpsGraphWorkOutcomes = { mount, utc, scope, comparison, sameCohort, readable };
 })();

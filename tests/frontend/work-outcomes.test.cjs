@@ -107,7 +107,7 @@ test('focus intent ends when the user moves, leaves the view, disconnects, or th
     f => f.interactions.get('keydown')?.({ type: 'keydown' }),
     f => f.interactions.get('pointerdown')?.({ type: 'pointerdown' }),
     f => f.interactions.get('offline')?.({ type: 'offline' }),
-    f => f.mounted.leaveView(),
+    f => f.mounted.viewChanged('sources'),
     f => f.disconnect(),
     f => { f.$('mwResultTitle').detached = true; },
   ]) {

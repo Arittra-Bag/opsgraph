@@ -106,7 +106,7 @@
     return payload;
   }
   function showView(name, focus = true) {
-    if (name !== 'work-outcomes') workOutcomes?.leaveView();
+    workOutcomes?.viewChanged(name);
     state.sourceWizard?.rememberView(name);
     $$('[data-view-panel]').forEach(panel => { panel.hidden = panel.dataset.viewPanel !== name; panel.classList.toggle('active', !panel.hidden); });
     $$('.nav-item').forEach(button => { const active = button.dataset.view === name; button.classList.toggle('active', active); active ? button.setAttribute('aria-current', 'page') : button.removeAttribute('aria-current'); });
