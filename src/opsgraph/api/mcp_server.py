@@ -23,6 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictStr, ValidationError
 from starlette.requests import ClientDisconnect, Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from opsgraph import __version__
 from opsgraph.api.dependencies import (
@@ -34,6 +35,7 @@ from opsgraph.api.loopback import MCP_PATH, loopback_origin
 from opsgraph.api.runs import RunAPI, RunRequest, RunStatus
 from opsgraph.audit import AuditIntegrityError
 from opsgraph.brokers.query import intersect_obligations
+from opsgraph.config import Settings
 from opsgraph.domain import Obligation, Principal
 from opsgraph.missed_work.contracts import WorkOutcomeRequest
 from opsgraph.orchestration.coordinator import RunBlocked
@@ -182,115 +184,19 @@ class RunSummary(SavedRun):
     audit: AuditSummary | None = None
 
 
-async def _post_body(request: Request) -> tuple[bytes, JSONResponse | None]:
-    body = bytearray()
-    async for chunk in request.stream():
-        if len(body) + len(chunk) > _MAX_MESSAGE_BYTES:
-            return b"", JSONResponse({"detail": "MCP message is too large."}, 413)
-        body.extend(chunk)
-    body = bytes(body)
-    content_types = request.headers.get("content-type", "").split(";", 1)[0].split(",")
-    if any(value.strip() == "application/json" for value in content_types):
-        try:
-            message = JSONRPCMessage.model_validate(json.loads(body)).root
-        except (ValueError, RecursionError):
-            # The SDK's default invalid-envelope response includes rejected input values.
-            return b"", JSONResponse(
-                {
-                    "jsonrpc": "2.0",
-                    "id": None,
-                    "error": {"code": -32600, "message": "Invalid MCP message."},
-                },
-                400,
-            )
-        try:
-            if isinstance(message, JSONRPCRequest):
-                ClientRequest.model_validate(message.model_dump())
-            elif isinstance(message, JSONRPCNotification):
-                ClientNotification.model_validate(message.model_dump())
-        except (ValueError, RecursionError):
-            # Do not forward invalid typed params to SDK logs.
-            if isinstance(message, JSONRPCNotification):
-                return b"", JSONResponse(None, 202)
-            return b"", JSONResponse(
-                {
-                    "jsonrpc": "2.0",
-                    "id": message.id if type(message.id) is int else None,
-                    "error": {"code": -32602, "message": "Invalid MCP request or parameters."},
-                },
-                400,
-            )
-    return body, None
+def _principal() -> Principal:
+    return get_http_request().state.opsgraph_principal
 
 
-def install_mcp(app: FastAPI, run_api: RunAPI) -> None:
-    settings = run_api.runtime.settings
-    inputs: dict[str, type[Inputs] | None] = {}
+class _WorkspaceTools:
+    def __init__(self, run_api: RunAPI):
+        self.run_api = run_api
 
-    class ValidateTools(Middleware):
-        async def on_call_tool(self, context, call_next):
-            # FastMCP's default argument-validation logs include rejected input values.
-            name = context.message.name
-            if name not in inputs:
-                raise ToolError("Unknown OpsGraph tool.")
-            model = inputs[name]
-            args = context.message.arguments or {}
-            if args.keys() != ({"request"} if model else set()):
-                raise ToolError("Invalid arguments. Consult the tool's input schema.")
-            if model:
-                try:
-                    model.model_validate(args["request"])
-                except ValidationError:
-                    raise ToolError("Invalid request. Consult the tool's input schema.") from None
-            return await call_next(context)
-
-    mcp = FastMCP(
-        "OpsGraph", version=__version__, mask_error_details=True, middleware=[ValidateTools()]
-    )
-
-    def tool(*, annotations, request_model=None):
-        def register(function):
-            inputs[function.__name__] = request_model
-
-            @wraps(function)
-            def checked(*args, **kwargs):
-                try:
-                    return function(*args, **kwargs)
-                except ToolError:
-                    raise
-                except RunBlocked as error:
-                    # Application-authored messages without source/provider output.
-                    raise ToolError(str(error)) from None
-                except HTTPException as error:
-                    raise ToolError(
-                        _ERRORS.get(error.status_code, "The request was rejected.")
-                    ) from None
-                except (AuditIntegrityError, SetupError, OSError, sqlite3.Error):
-                    raise ToolError(_ERRORS[503]) from None
-                except ValidationError:
-                    raise ToolError(_ERRORS[422]) from None
-                except ReportTooLarge:
-                    raise ToolError(
-                        "Selected report is too large. Omit captured rows or SQL."
-                    ) from None
-                except Exception:
-                    # Raw failures can contain confidential source or configuration data.
-                    raise ToolError(
-                        "Unable to process this request. Check workspace state."
-                    ) from None
-
-            return mcp.tool(checked, annotations=annotations)
-
-        return register
-
-    def principal() -> Principal:
-        return get_http_request().state.opsgraph_principal
-
-    def get_saved(actor: Principal, run_id: str, *, include_scope: bool = False) -> dict:
-        run = run_api.get(actor.workspace_id, run_id)
+    def _get_saved(self, actor: Principal, run_id: str, *, include_scope: bool = False) -> dict:
+        run = self.run_api.get(actor.workspace_id, run_id)
         source_id = run["source_id"]
-        run_api.authorize(actor, "core.investigation.connected", source_id)
-        obligation = run_api.authorize(actor, "core.query.read", source_id)
+        self.run_api.authorize(actor, "core.investigation.connected", source_id)
+        obligation = self.run_api.authorize(actor, "core.query.read", source_id)
         all_tables = {
             str(table) for item in run["evidence"] for table in item.get("referenced_tables", ())
         }
@@ -300,7 +206,7 @@ def install_mcp(app: FastAPI, run_api: RunAPI) -> None:
         if not all_tables and not run["evidence"]:
             return run
         try:
-            source = run_api.runtime.store.get(
+            source = self.run_api.runtime.store.get(
                 workspace_id=actor.workspace_id, record_id=f"source:{source_id}"
             ).value
             current = intersect_obligations(
@@ -318,26 +224,26 @@ def install_mcp(app: FastAPI, run_api: RunAPI) -> None:
             raise HTTPException(403)
         return run
 
-    def submit(
+    def _submit(
+        self,
         actor: Principal,
         request: RunRequest,
         *,
         limitation: str,
     ) -> SavedRun:
         # Every MCP write uses a tool-scoped idempotency key in the durable run store.
-        run = run_api.submit(request, actor, preflight=True)
+        run = self.run_api.submit(request, actor, preflight=True)
         return SavedRun(run_id=run["id"], status=run["status"], limitations=(limitation,))
 
-    @tool(annotations=_READ)
-    def list_sources() -> Sources:
+    def list_sources(self) -> Sources:
         """List up to 50 source IDs in this workspace with current saved readiness and scope."""
-        actor = principal()
+        actor = _principal()
         result = []
-        for record in run_api.runtime.store.list(workspace_id=actor.workspace_id):
+        for record in self.run_api.runtime.store.list(workspace_id=actor.workspace_id):
             if record.value.get("record_type") != "source":
                 continue
             try:
-                access = run_api.admit_source(actor, record.value["id"])
+                access = self.run_api.admit_source(actor, record.value["id"])
             except RunBlocked:
                 continue
             result.append(
@@ -353,12 +259,11 @@ def install_mcp(app: FastAPI, run_api: RunAPI) -> None:
                 break
         return Sources(sources=result)
 
-    @tool(annotations=_READ)
-    def list_playbooks() -> Playbooks:
+    def list_playbooks(self) -> Playbooks:
         """List up to 50 active published playbooks with an enabled read-only query tool."""
-        run_api.authorize(principal(), "core.investigation.connected", "published-playbooks")
-        with run_api.runtime.skill_lock:
-            published = run_api.runtime.skills.list_published()
+        self.run_api.authorize(_principal(), "core.investigation.connected", "published-playbooks")
+        with self.run_api.runtime.skill_lock:
+            published = self.run_api.runtime.skills.list_published()
         result = [
             PlaybookInfo(
                 id=skill.id,
@@ -373,12 +278,11 @@ def install_mcp(app: FastAPI, run_api: RunAPI) -> None:
         ]
         return Playbooks(playbooks=result[:50])
 
-    @tool(annotations=_SUBMIT, request_model=StartInvestigation)
-    def start_investigation(request: StartInvestigation) -> SavedRun:
+    def start_investigation(self, request: StartInvestigation) -> SavedRun:
         """Save a bounded investigation. May call the configured model under existing egress
         rules and read approved PostgreSQL tables. Reuse request_id on transport retry."""
-        return submit(
-            principal(),
+        return self._submit(
+            _principal(),
             RunRequest(
                 source_id=request.source_id,
                 skill_id=request.skill_id,
@@ -388,11 +292,10 @@ def install_mcp(app: FastAPI, run_api: RunAPI) -> None:
             limitation="The configured model may be used. Review saved evidence for any claims.",
         )
 
-    @tool(annotations=_READ, request_model=ChooseRun)
-    def get_run_summary(request: ChooseRun) -> RunSummary:
+    def get_run_summary(self, request: ChooseRun) -> RunSummary:
         """Read saved status, aggregate audit counts and original evidence references without
         source rows, SQL, model prose or provider diagnostics."""
-        run = get_saved(principal(), request.run_id)
+        run = self._get_saved(_principal(), request.run_id)
         evidence = [
             Capture(
                 evidence_hash=item["evidence_hash"],
@@ -423,22 +326,21 @@ def install_mcp(app: FastAPI, run_api: RunAPI) -> None:
             limitations=(_HISTORICAL,),
         )
 
-    @tool(annotations=_READ, request_model=ChooseSource)
-    def list_export_rules(request: ChooseSource) -> ExportRules:
+    def list_export_rules(self, request: ChooseSource) -> ExportRules:
         """List up to 50 currently usable reviewed export rule versions for the selected source."""
-        actor = principal()
+        actor = _principal()
         source_id = request.source_id
-        access = run_api.admit_source(actor, source_id)
-        run_api.authorize(actor, "core.source.manage", source_id)
+        access = self.run_api.admit_source(actor, source_id)
+        self.run_api.authorize(actor, "core.source.manage", source_id)
         result = []
-        for record in run_api.runtime.store.list(workspace_id=actor.workspace_id):
+        for record in self.run_api.runtime.store.list(workspace_id=actor.workspace_id):
             if record.value.get("record_type") != "work_outcome_contract":
                 continue
             definition = record.value["definition"]
             if definition["source_id"] != source_id:
                 continue
             try:
-                contract = run_api.reviewed_contract(
+                contract = self.run_api.reviewed_contract(
                     actor.workspace_id,
                     access.source,
                     access.snapshot.scoped(access.obligations.allowed_tables),
@@ -453,12 +355,11 @@ def install_mcp(app: FastAPI, run_api: RunAPI) -> None:
                 break
         return ExportRules(rules=result)
 
-    @tool(annotations=_SUBMIT, request_model=StartAudit)
-    def start_export_audit(request: StartAudit) -> SavedRun:
+    def start_export_audit(self, request: StartAudit) -> SavedRun:
         """Save one model-free export audit using reviewed rules and a bounded population window.
         Reuse request_id on transport retry."""
-        return submit(
-            principal(),
+        return self._submit(
+            _principal(),
             RunRequest(
                 source_id=request.source_id,
                 question="Check the reviewed export outcomes.",
@@ -470,12 +371,11 @@ def install_mcp(app: FastAPI, run_api: RunAPI) -> None:
             ),
         )
 
-    @tool(annotations=_SUBMIT, request_model=RecheckAudit)
-    def recheck_export_audit(request: RecheckAudit) -> SavedRun:
+    def recheck_export_audit(self, request: RecheckAudit) -> SavedRun:
         """Save a model-free recheck of a completed audit with a strictly later UTC cutoff.
         Reuse request_id on transport retry."""
-        actor = principal()
-        baseline = get_saved(actor, request.run_id)
+        actor = _principal()
+        baseline = self._get_saved(actor, request.run_id)
         if (
             baseline["status"] != "completed"
             or not baseline.get("work_outcome")
@@ -486,7 +386,7 @@ def install_mcp(app: FastAPI, run_api: RunAPI) -> None:
         scope = WorkOutcomeRequest.model_validate({**previous.model_dump(), "as_of": request.as_of})
         if scope.as_of <= previous.as_of:
             raise ToolError("The new observation cutoff must be later than the saved audit.")
-        return submit(
+        return self._submit(
             actor,
             RunRequest(
                 source_id=baseline["source_id"],
@@ -499,18 +399,199 @@ def install_mcp(app: FastAPI, run_api: RunAPI) -> None:
             limitation=_RECHECK,
         )
 
-    @tool(annotations=_READ, request_model=SavedReport)
-    def get_saved_report(request: SavedReport) -> ReportResult:
+    def get_saved_report(self, request: SavedReport) -> ReportResult:
         """Read selected sections of a terminal saved report. The default includes metadata and
         evidence references; to include source rows or SQL, explicitly select that section."""
-        run = get_saved(principal(), request.run_id, include_scope=request.options.include_scope)
+        run = self._get_saved(
+            _principal(), request.run_id, include_scope=request.options.include_scope
+        )
         if run["status"] not in TERMINAL:
             raise ToolError("Wait for a terminal run before opening its saved report.")
         # Do not include raw runner failure prose in an MCP response.
         safe_run = {**run, "error": None}
         return ReportResult.model_validate(build_incident_report(safe_run, request.options))
 
-    http_app = mcp.http_app(
+
+def _redact_tool_errors(function):
+    @wraps(function)
+    def checked(*args, **kwargs):
+        try:
+            return function(*args, **kwargs)
+        except ToolError:
+            raise
+        except RunBlocked as error:
+            # Application-authored messages without source/provider output.
+            raise ToolError(str(error)) from None
+        except HTTPException as error:
+            raise ToolError(_ERRORS.get(error.status_code, "The request was rejected.")) from None
+        except (AuditIntegrityError, SetupError, OSError, sqlite3.Error):
+            raise ToolError(_ERRORS[503]) from None
+        except ValidationError:
+            raise ToolError(_ERRORS[422]) from None
+        except ReportTooLarge:
+            raise ToolError("Selected report is too large. Omit captured rows or SQL.") from None
+        except Exception:
+            # Raw failures can contain confidential source or configuration data.
+            raise ToolError("Unable to process this request. Check workspace state.") from None
+
+    return checked
+
+
+class _ValidateTools(Middleware):
+    def __init__(self, inputs: dict[str, type[Inputs] | None]):
+        self.inputs = inputs
+
+    async def on_call_tool(self, context, call_next):
+        # FastMCP's default argument-validation logs include rejected input values.
+        name = context.message.name
+        if name not in self.inputs:
+            raise ToolError("Unknown OpsGraph tool.")
+        model = self.inputs[name]
+        args = context.message.arguments or {}
+        if args.keys() != ({"request"} if model else set()):
+            raise ToolError("Invalid arguments. Consult the tool's input schema.")
+        if model:
+            try:
+                model.model_validate(args["request"])
+            except ValidationError:
+                raise ToolError("Invalid request. Consult the tool's input schema.") from None
+        return await call_next(context)
+
+
+def _create_server(run_api: RunAPI) -> FastMCP:
+    tools = _WorkspaceTools(run_api)
+    catalog = (
+        (tools.list_sources, None, _READ),
+        (tools.list_playbooks, None, _READ),
+        (tools.start_investigation, StartInvestigation, _SUBMIT),
+        (tools.get_run_summary, ChooseRun, _READ),
+        (tools.list_export_rules, ChooseSource, _READ),
+        (tools.start_export_audit, StartAudit, _SUBMIT),
+        (tools.recheck_export_audit, RecheckAudit, _SUBMIT),
+        (tools.get_saved_report, SavedReport, _READ),
+    )
+    validate_tools = _ValidateTools({function.__name__: model for function, model, _ in catalog})
+    mcp = FastMCP(
+        "OpsGraph", version=__version__, mask_error_details=True, middleware=[validate_tools]
+    )
+    for function, _, annotations in catalog:
+        mcp.tool(_redact_tool_errors(function), annotations=annotations)
+    return mcp
+
+
+def _validate_jsonrpc(body: bytes) -> JSONResponse | None:
+    try:
+        message = JSONRPCMessage.model_validate(json.loads(body)).root
+    except (ValueError, RecursionError):
+        # The SDK's default invalid-envelope response includes rejected input values.
+        return JSONResponse(
+            {
+                "jsonrpc": "2.0",
+                "id": None,
+                "error": {"code": -32600, "message": "Invalid MCP message."},
+            },
+            400,
+        )
+
+    try:
+        if isinstance(message, JSONRPCRequest):
+            ClientRequest.model_validate(message.model_dump())
+        elif isinstance(message, JSONRPCNotification):
+            ClientNotification.model_validate(message.model_dump())
+    except (ValueError, RecursionError):
+        # Do not forward invalid typed params to SDK logs.
+        if isinstance(message, JSONRPCNotification):
+            return JSONResponse(None, 202)
+        return JSONResponse(
+            {
+                "jsonrpc": "2.0",
+                "id": message.id if type(message.id) is int else None,
+                "error": {"code": -32602, "message": "Invalid MCP request or parameters."},
+            },
+            400,
+        )
+    return None
+
+
+async def _post_body(request: Request) -> tuple[bytes, JSONResponse | None]:
+    body = bytearray()
+    async for chunk in request.stream():
+        if len(body) + len(chunk) > _MAX_MESSAGE_BYTES:
+            return b"", JSONResponse({"detail": "MCP message is too large."}, 413)
+        body.extend(chunk)
+
+    payload = bytes(body)
+    content_types = request.headers.get("content-type", "").split(";", 1)[0].split(",")
+    if any(value.strip() == "application/json" for value in content_types):
+        error = _validate_jsonrpc(payload)
+        if error is not None:
+            return b"", error
+    return payload, None
+
+
+class _LocalTransport:
+    def __init__(self, http_app: ASGIApp, settings: Settings):
+        self.http_app = http_app
+        self.settings = settings
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        request = Request(scope, receive)
+        origin = loopback_origin(request)
+        origins = request.headers.getlist("origin")
+        if not origin or (origins and origins != [origin]):
+            await JSONResponse({"detail": "Use the local OpsGraph origin."}, 403)(
+                scope, receive, send
+            )
+            return
+        if scope["query_string"]:
+            await JSONResponse({"detail": "The MCP URL takes no query parameters."}, 400)(
+                scope, receive, send
+            )
+            return
+
+        keys = request.headers.getlist(WORKSPACE_KEY_HEADER)
+        try:
+            workspace_id = authenticate_workspace(
+                self.settings, keys[0] if len(keys) == 1 else None
+            )
+        except HTTPException as error:
+            await JSONResponse({"detail": error.detail}, error.status_code)(scope, receive, send)
+            return
+
+        request.state.opsgraph_principal = workspace_principal(workspace_id)
+        await self.authenticated(request, receive, send)
+
+    async def authenticated(self, request: Request, receive: Receive, send: Send) -> None:
+        if request.method != "POST":
+            await self.http_app(request.scope, receive, send)
+            return
+        versions = request.headers.getlist("mcp-protocol-version")
+        if versions and (len(versions) != 1 or versions[0] not in SUPPORTED_PROTOCOL_VERSIONS):
+            response = JSONResponse({"detail": "Unsupported MCP protocol version."}, 400)
+            await response(request.scope, receive, send)
+            return
+        try:
+            body, response = await _post_body(request)
+        except ClientDisconnect:
+            return
+        if response is not None:
+            await response(request.scope, receive, send)
+            return
+
+        delivered = False
+
+        async def replay():
+            nonlocal delivered
+            if delivered:
+                return await receive()
+            delivered = True
+            return {"type": "http.request", "body": body, "more_body": False}
+
+        await self.http_app(request.scope, replay, send)
+
+
+def install_mcp(app: FastAPI, run_api: RunAPI) -> None:
+    http_app = _create_server(run_api).http_app(
         path=MCP_PATH,
         transport="streamable-http",
         stateless_http=True,
@@ -519,57 +600,6 @@ def install_mcp(app: FastAPI, run_api: RunAPI) -> None:
         host_origin_protection=False,
     )
 
-    class LocalTransport:
-        async def __call__(self, scope, receive, send):
-            request = Request(scope, receive)
-            origin = loopback_origin(request)
-            origins = request.headers.getlist("origin")
-            keys = request.headers.getlist(WORKSPACE_KEY_HEADER)
-            if not origin or (origins and origins != [origin]):
-                response = JSONResponse({"detail": "Use the local OpsGraph origin."}, 403)
-            elif scope["query_string"]:
-                response = JSONResponse({"detail": "The MCP URL takes no query parameters."}, 400)
-            else:
-                try:
-                    workspace_id = authenticate_workspace(
-                        settings, keys[0] if len(keys) == 1 else None
-                    )
-                except HTTPException as error:
-                    response = JSONResponse({"detail": error.detail}, error.status_code)
-                else:
-                    request.state.opsgraph_principal = workspace_principal(workspace_id)
-                    await self.authenticated(request, receive, send)
-                    return
-            await response(scope, receive, send)
-
-        async def authenticated(self, request, receive, send):
-            if request.method != "POST":
-                await http_app(request.scope, receive, send)
-                return
-            versions = request.headers.getlist("mcp-protocol-version")
-            if versions and (len(versions) != 1 or versions[0] not in SUPPORTED_PROTOCOL_VERSIONS):
-                response = JSONResponse({"detail": "Unsupported MCP protocol version."}, 400)
-                await response(request.scope, receive, send)
-                return
-            try:
-                body, response = await _post_body(request)
-            except ClientDisconnect:
-                return
-            if response is not None:
-                await response(request.scope, receive, send)
-                return
-
-            delivered = False
-
-            async def replay():
-                nonlocal delivered
-                if delivered:
-                    return await receive()
-                delivered = True
-                return {"type": "http.request", "body": body, "more_body": False}
-
-            await http_app(request.scope, replay, send)
-
     @asynccontextmanager
     async def lifespan(application):
         async with run_api.lifespan(application), http_app.lifespan(application):
@@ -577,5 +607,5 @@ def install_mcp(app: FastAPI, run_api: RunAPI) -> None:
 
     app.router.lifespan_context = lifespan
     # A "/" sub-app mount would redirect /mcp to /mcp/. Exact routing keeps one canonical URL.
-    app.router.routes.append(Route(MCP_PATH, LocalTransport()))
+    app.router.routes.append(Route(MCP_PATH, _LocalTransport(http_app, run_api.runtime.settings)))
     app.router.routes.append(Route(f"{MCP_PATH}/", JSONResponse({"detail": "Not Found"}, 404)))

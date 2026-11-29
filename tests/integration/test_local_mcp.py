@@ -161,7 +161,8 @@ def test_canonical_url_auth_origin_and_protocol(enabled_app):
         )
         payload = "synthetic-private-invalid-envelope"
         malformed = client.post("/mcp", json={"bad": payload}, headers=exact)
-        assert malformed.status_code == 400 and payload not in malformed.text
+        assert malformed.status_code == 400
+        assert payload not in malformed.text
         malformed_call = client.post(
             "/mcp",
             json={
@@ -172,7 +173,8 @@ def test_canonical_url_auth_origin_and_protocol(enabled_app):
             },
             headers=exact,
         )
-        assert malformed_call.status_code == 400 and payload not in malformed_call.text
+        assert malformed_call.status_code == 400
+        assert payload not in malformed_call.text
         oversized = client.post("/mcp", json={"bad": "a" * 16_384}, headers=exact)
         assert oversized.status_code == 413
         for method in ("GET", "DELETE"):
@@ -235,7 +237,8 @@ def test_local_rest_reference_is_offline_separate_and_nonpersistent(enabled_app)
     with httpx.Client(base_url=enabled_app, trust_env=False) as client:
         docs = client.get("/docs")
         assert docs.status_code == 200
-        assert "https://" not in docs.text and "http://" not in docs.text
+        assert "https://" not in docs.text
+        assert "http://" not in docs.text
         script = client.get("/docs/assets/swagger-init.js").text
         assert "persistAuthorization: false" in script
         assert "validatorUrl: null" in script
@@ -340,7 +343,7 @@ def test_headless_bounded_investigation_uses_existing_model_and_evidence(tmp_pat
                 assert capture["rows"] == EXPECTED_ROWS
                 assert capture["referenced_tables"] == [TABLE]
                 digest = hashlib.sha256(capture["integrity"]["canonical_json"].encode()).hexdigest()
-                assert f"sha256:{digest}" == capture["evidence_hash"]
+                assert capture["evidence_hash"] == f"sha256:{digest}"
                 assert rest.get("/api/runs").json()[0]["id"] == run_id
                 assert rest.get(f"/api/runs/{run_id}/export").json()["evidence"] == [capture]
                 assert model.calls == ["plan", "answer"]

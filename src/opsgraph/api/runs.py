@@ -41,6 +41,8 @@ from opsgraph.skills import SkillDefinition, SkillRepository
 from opsgraph.skills.models import ToolBinding
 from opsgraph.source_connections import approved_references, resolve_connection
 
+_MIGRATION_MODE_ERROR = "Migration mode cannot execute investigations. Configure connected mode."
+
 
 class RunRequest(BaseModel):
     model_config = ConfigDict(
@@ -153,22 +155,11 @@ class RunAPI:
 
     def _submit(self, body, principal, *, retry_of=None, preflight=False):
         if self.runtime.settings.mode != "connected":
-            raise HTTPException(
-                409, "Migration mode cannot execute investigations. Configure connected mode."
-            )
+            raise HTTPException(409, _MIGRATION_MODE_ERROR)
         self.authorize(principal, "core.investigation.connected", body.source_id)
         self.start()
-        if preflight and not self.store.has_request(principal.workspace_id, body.request_id):
-            admission = self.admit_run(
-                principal, body.source_id, body.skill_id or "generic-readonly", body.work_outcome
-            )
-            provider = self.runtime.provider
-            if (
-                body.work_outcome is None
-                and provider.capabilities.external_egress
-                and (not provider.config.egress_enabled or admission.skill.egress != "allowlisted")
-            ):
-                raise RunBlocked("Deployment or playbook forbids external model processing.", 403)
+        if preflight:
+            self._preflight(body, principal)
         if body.parent_run_id:
             parent = self.get(principal.workspace_id, body.parent_run_id)
             if parent["status"] not in TERMINAL or parent["source_id"] != body.source_id:
@@ -193,13 +184,26 @@ class RunAPI:
         self.coordinator.notify()
         return run
 
+    def _preflight(self, body: RunRequest, principal: Principal) -> None:
+        # The store still checks that an existing request ID matches the submitted body.
+        if self.store.has_request(principal.workspace_id, body.request_id):
+            return
+        admission = self.admit_run(
+            principal, body.source_id, body.skill_id or "generic-readonly", body.work_outcome
+        )
+        provider = self.runtime.provider
+        if (
+            body.work_outcome is None
+            and provider.capabilities.external_egress
+            and (not provider.config.egress_enabled or admission.skill.egress != "allowlisted")
+        ):
+            raise RunBlocked("Deployment or playbook forbids external model processing.", 403)
+
     def admit_source(self, principal: Principal, source_id: str) -> SourceAdmission:
         """Check a saved source and its current authorization without external I/O."""
         runtime = self.runtime
         if runtime.settings.mode != "connected":
-            raise RunBlocked(
-                "Migration mode cannot execute investigations. Configure connected mode."
-            )
+            raise RunBlocked(_MIGRATION_MODE_ERROR)
         workspace = principal.workspace_id
         if workspace != runtime.settings.workspace_id:
             raise RunBlocked("Investigation does not belong to the configured workspace.")
@@ -358,9 +362,7 @@ class RunAPI:
     def execute(self, workspace, run, observe, check, coordinator):
         runtime = self.runtime
         if runtime.settings.mode != "connected":
-            raise RunBlocked(
-                "Migration mode cannot execute investigations. Configure connected mode."
-            )
+            raise RunBlocked(_MIGRATION_MODE_ERROR)
         if workspace != runtime.settings.workspace_id:
             raise RunBlocked("Investigation does not belong to the configured workspace.")
         principal = workspace_principal(workspace)
