@@ -65,7 +65,7 @@ TLS, cloud authentication, and network routing.
 | AWS RDS PostgreSQL | RDS instance endpoint through an approved VPC, VPN, or public route | Security groups, current RDS CA bundle, and a dedicated role. IAM token generation and renewal remain operator-managed. Aurora needs separate qualification. |
 | Google Cloud SQL | Independently configured Auth Proxy bound to backend loopback, or a qualified direct route | Proxy credentials and upstream route. Private IP still needs VPC reachability. Direct remote connections need verified TLS and any required client certificates. |
 | Azure Database for PostgreSQL | Flexible Server hostname through public access or a private network | Firewall, private DNS, current CA trust, and dedicated grants. Identity token generation and renewal remain operator-managed. |
-| DigitalOcean Managed PostgreSQL | Host and actual port from Connection Details | Trusted sources or private route, current CA, and verified hostname. Connection examples using `require` need full verification configured for OpsGraph. |
+| DigitalOcean Managed PostgreSQL | Host and actual port from Connection Details | Use a trusted source or reachable private route and enable `verify-full`. Standard Edition uses the downloadable cluster CA. Advanced Edition uses system trust: append `&sslrootcert=system` to the copied `verify-full` URI with libpq 16 or newer. Advanced Edition has no downloadable cluster CA; leave the CA upload and path fields empty. |
 
 Official instructions: [PostgreSQL](https://www.postgresql.org/docs/current/libpq-connect.html),
 [Supabase](https://supabase.com/docs/guides/database/connecting-to-postgres),

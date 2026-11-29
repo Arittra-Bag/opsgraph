@@ -78,6 +78,15 @@ def test_provider_help_has_placeholder_example_and_correct_transport(profile):
         assert "YOUR_PROXY_PORT" in example
 
 
+def test_digitalocean_terminal_help_explains_the_advanced_edition_override():
+    steps, example, _ = setup.terminal_connection_help("digitalocean")
+    standard = next(step for step in steps if "Standard Edition" in step)
+    advanced = next(step for step in steps if "Advanced Edition" in step)
+    assert "download" in standard
+    assert "sslrootcert=system" in advanced and "libpq 16" in advanced
+    assert "sslmode=verify-full&sslrootcert=/path/to/certificate.crt" in example
+
+
 def prompts(*answers):
     values = iter(answers)
     return lambda label: (
