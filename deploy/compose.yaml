@@ -3,7 +3,6 @@ services:
     build:
       context: ..
       dockerfile: deploy/container/Dockerfile
-    command: ["uvicorn", "opsgraph.api.app:app", "--host", "0.0.0.0", "--port", "8000"]
     environment:
       # Missing source/model reports unavailable, never replay.
       OPSGRAPH_MODE: ${OPSGRAPH_MODE:-connected}

@@ -202,7 +202,7 @@
         </section><section><h2>Verify connection</h2><p>Saving validates configuration only. This test sends a small structured request to the selected model; it sends no database schema, question, or evidence.</p><dl class="detail-list" id="providerConfig"><div><dt>Status</dt><dd>Connect workspace to read configuration.</dd></div></dl><button class="primary" id="testProvider">Test actual model connection</button><p id="providerTestStatus" role="status">No current connection test.</p><details class="check-history"><summary>Earlier model checks</summary><p class="helper">History remains after a reload or restart. An old pass does not renew the current 15-minute verification.</p><ol id="modelCheckHistory"></ol></details><div class="notice error" id="providerError" role="alert" hidden></div></section>
           <section class="local-integration" aria-labelledby="mcpTitle">
             <h2 id="mcpTitle">Local MCP integration</h2>
-            <p id="mcpStatus" role="status">Connect your workspace to check integration status.</p>
+            <output id="mcpStatus">Connect your workspace to check integration status.</output>
             <div id="mcpSetup" hidden>
               <p>Keep this OpsGraph backend running. Connect only from a client on this computer.</p>
               <label for="mcpUrl">Streamable HTTP URL</label><input id="mcpUrl" type="text" readonly spellcheck="false">
@@ -213,7 +213,7 @@
                 <label for="mcpClientExample">Client example</label><textarea id="mcpClientExample" readonly rows="10" spellcheck="false"></textarea>
                 <button class="secondary" id="copyMcpSetup" type="button">Copy client example</button>
               </details>
-              <p id="mcpCopyStatus" role="status"></p>
+              <output id="mcpCopyStatus"></output>
             </div>
           </section>
         </div>

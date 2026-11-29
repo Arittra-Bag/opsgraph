@@ -239,6 +239,7 @@ main { min-width: 0; overflow: visible; }
 .local-integration { grid-column: 1 / -1; }
 .local-integration details { margin-top: 16px; }
 .local-integration textarea { width: 100%; resize: vertical; }
+.local-integration output { display: block; margin-block: 12px; color: var(--muted); }
 .catalog-grid article p { overflow-wrap: anywhere; }
 .drawer-body p { overflow-wrap: anywhere; }
 @media (max-width: 1180px) {

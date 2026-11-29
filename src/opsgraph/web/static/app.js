@@ -117,13 +117,18 @@
         : $(`[data-view-panel="${name}"] h1`);
       heading?.setAttribute('tabindex', '-1'); heading?.focus({ preventScroll: true });
     }
+    if (state.authenticated) refreshView(name);
+  }
+  function refreshView(name) {
     const epoch = state.authEpoch;
     const showError = error => { if (epoch === state.authEpoch) notice('#globalError', error.message); };
-    if (state.authenticated && name === 'audit') loadAudit().catch(showError);
-    if (state.authenticated && name === 'policies') loadPolicy().catch(showError);
-    if (state.authenticated && name === 'investigations') loadHistory().catch(showError);
-    if (state.authenticated && name === 'settings') void loadMcpIntegration();
-    if (state.authenticated && name === 'work-outcomes') void workOutcomes?.refresh();
+    switch (name) {
+      case 'audit': void loadAudit().catch(showError); break;
+      case 'policies': void loadPolicy().catch(showError); break;
+      case 'investigations': void loadHistory().catch(showError); break;
+      case 'settings': void loadMcpIntegration(); break;
+      case 'work-outcomes': void workOutcomes?.refresh(); break;
+    }
   }
   function openDrawer(id, trigger) {
     if (state.activeDrawer) closeDrawer(false);
