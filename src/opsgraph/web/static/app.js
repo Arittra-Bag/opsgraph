@@ -27,7 +27,7 @@
     discovered: discoverConnectionTables, authenticated: () => state.authenticated,
     source: () => state.sources.find(item => item.id === ($('#sourceSetup').dataset.sourceId || $('#sourceId').value)),
   });
-  const workOutcomes = window.OpsGraphWorkOutcomes?.mount({ request: api, authenticated: () => state.authenticated, openRun, download });
+  const workOutcomes = window.OpsGraphWorkOutcomes?.mount({ request: api, authenticated: () => state.authenticated, openRun, download, preserveFocus });
   // A launcher supplies only a short-lived single-use token, never the API key.
   const launchToken = new URLSearchParams(location.hash.slice(1)).get('connect');
   if (launchToken !== null) history.replaceState(null, '', location.pathname + location.search);
@@ -106,6 +106,7 @@
     return payload;
   }
   function showView(name, focus = true) {
+    workOutcomes?.viewChanged(name);
     state.sourceWizard?.rememberView(name);
     $$('[data-view-panel]').forEach(panel => { panel.hidden = panel.dataset.viewPanel !== name; panel.classList.toggle('active', !panel.hidden); });
     $$('.nav-item').forEach(button => { const active = button.dataset.view === name; button.classList.toggle('active', active); active ? button.setAttribute('aria-current', 'page') : button.removeAttribute('aria-current'); });
