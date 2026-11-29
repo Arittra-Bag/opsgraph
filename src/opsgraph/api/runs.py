@@ -6,13 +6,15 @@ import asyncio
 import json
 import time
 from contextlib import asynccontextmanager
-from typing import Annotated
+from dataclasses import dataclass, field
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, StreamingResponse
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from opsgraph.api.dependencies import require_principal, require_workspace
+from opsgraph.api.dependencies import require_principal, require_workspace, workspace_principal
+from opsgraph.api.reference import ApiError
 from opsgraph.brokers import PsycopgReadOnlyExecutor, SourceSchemaChanged
 from opsgraph.brokers.query import intersect_obligations
 from opsgraph.domain import EvidenceBinding, Obligation, Principal
@@ -33,13 +35,29 @@ from opsgraph.providers import (
     StructuredRequest,
 )
 from opsgraph.readiness import reviewed_source_matches, source_readiness_basis
-from opsgraph.reports import ReportOptions, ReportTooLarge, build_incident_report
+from opsgraph.reports import ReportOptions, ReportResult, ReportTooLarge, build_incident_report
 from opsgraph.schema_service import SchemaSnapshot
-from opsgraph.skills import SkillRepository
+from opsgraph.skills import SkillDefinition, SkillRepository
+from opsgraph.skills.models import ToolBinding
 from opsgraph.source_connections import approved_references, resolve_connection
+
+_MIGRATION_MODE_ERROR = "Migration mode cannot execute investigations. Configure connected mode."
 
 
 class RunRequest(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "source_id": "practice-postgres",
+                    "question": "How many synthetic payments are pending?",
+                    "skill_id": "generic-readonly",
+                    "request_id": "example-investigation-01",
+                }
+            ]
+        }
+    )
+
     question: str = Field(min_length=1, max_length=800)
     conversation_id: str | None = Field(default=None, max_length=128)
     source_id: str = Field(pattern=r"^[a-z][a-z0-9-]{1,63}$")
@@ -55,6 +73,53 @@ class RunRequest(BaseModel):
         if not value:
             raise ValueError("Enter a message before sending")
         return value
+
+
+RunStatus = Literal[
+    "queued", "running", "cancelling", "completed", "failed", "blocked", "interrupted", "cancelled"
+]
+
+
+class RunRecord(BaseModel):
+    """Durable snapshots may include additional execution and historical fields."""
+
+    model_config = ConfigDict(extra="allow")
+    id: str
+    conversation_id: str
+    turn_id: str
+    source_id: str
+    question: str
+    skill_id: str | None
+    status: RunStatus
+    created_at: str | None
+    updated_at: str
+    started_at: str | None
+    finished_at: str | None
+    evidence: list[dict]
+    answer: dict | None
+    configuration: dict | None
+    error: dict | None
+    partial_evidence: bool
+    last_event_id: int
+    work_outcome: WorkOutcomeRequest | None = None
+
+
+@dataclass(frozen=True)
+class SourceAdmission:
+    source: dict
+    snapshot: SchemaSnapshot
+    policy: dict[str, Obligation]
+    obligations: Obligation
+    dsn: str = field(repr=False)
+
+
+@dataclass(frozen=True)
+class RunAdmission:
+    source: SourceAdmission
+    skill: SkillDefinition
+    sql_binding: ToolBinding
+    obligations: Obligation
+    contract: WorkOutcomeContract | None
 
 
 class RunAPI:
@@ -84,17 +149,17 @@ class RunAPI:
         except KeyError as exc:
             raise HTTPException(404, "investigation not found") from exc
 
-    def submit(self, body, principal, *, retry_of=None):
+    def submit(self, body, principal, *, retry_of=None, preflight=False):
         with self.runtime.provider_lock:
-            return self._submit(body, principal, retry_of=retry_of)
+            return self._submit(body, principal, retry_of=retry_of, preflight=preflight)
 
-    def _submit(self, body, principal, *, retry_of=None):
+    def _submit(self, body, principal, *, retry_of=None, preflight=False):
         if self.runtime.settings.mode != "connected":
-            raise HTTPException(
-                409, "Migration mode cannot execute investigations. Configure connected mode."
-            )
+            raise HTTPException(409, _MIGRATION_MODE_ERROR)
         self.authorize(principal, "core.investigation.connected", body.source_id)
         self.start()
+        if preflight:
+            self._preflight(body, principal)
         if body.parent_run_id:
             parent = self.get(principal.workspace_id, body.parent_run_id)
             if parent["status"] not in TERMINAL or parent["source_id"] != body.source_id:
@@ -119,33 +184,30 @@ class RunAPI:
         self.coordinator.notify()
         return run
 
-    def execute(self, workspace, run, observe, check, coordinator):
+    def _preflight(self, body: RunRequest, principal: Principal) -> None:
+        # The store still checks that an existing request ID matches the submitted body.
+        if self.store.has_request(principal.workspace_id, body.request_id):
+            return
+        admission = self.admit_run(
+            principal, body.source_id, body.skill_id or "generic-readonly", body.work_outcome
+        )
+        provider = self.runtime.provider
+        if (
+            body.work_outcome is None
+            and provider.capabilities.external_egress
+            and (not provider.config.egress_enabled or admission.skill.egress != "allowlisted")
+        ):
+            raise RunBlocked("Deployment or playbook forbids external model processing.", 403)
+
+    def admit_source(self, principal: Principal, source_id: str) -> SourceAdmission:
+        """Check a saved source and its current authorization without external I/O."""
         runtime = self.runtime
         if runtime.settings.mode != "connected":
-            raise RunBlocked(
-                "Migration mode cannot execute investigations. Configure connected mode."
-            )
+            raise RunBlocked(_MIGRATION_MODE_ERROR)
+        workspace = principal.workspace_id
         if workspace != runtime.settings.workspace_id:
             raise RunBlocked("Investigation does not belong to the configured workspace.")
-        principal = Principal(subject="local-operator", workspace_id=workspace, roles={"analyst"})
-        from opsgraph.orchestration.conversation import capability_reply
-
-        reply = capability_reply(run["question"])
-        work_request = run.get("work_outcome")
-        if reply and not work_request:
-            self.authorize(principal, "core.investigation.connected", run["source_id"])
-            check()
-            return {
-                "response_kind": "conversation",
-                "assistant_message": reply,
-                "answer": {"summary": reply, "findings": [], "limitations": []},
-                "plan": {
-                    "queries": [],
-                    "rationale": "Conversation without database access",
-                    "clarification": None,
-                },
-            }
-        policy_actions = (
+        actions = (
             "core.investigation.connected",
             "core.query.read",
             "core.schema.inspect",
@@ -153,29 +215,19 @@ class RunAPI:
         )
         try:
             policy_obligations = {
-                action: self.authorize(principal, action, run["source_id"])
-                for action in policy_actions
+                action: self.authorize(principal, action, source_id) for action in actions
             }
             source = runtime.store.get(
-                workspace_id=workspace, record_id=f"source:{run['source_id']}"
+                workspace_id=workspace, record_id=f"source:{source_id}"
             ).value
             snapshot_record = runtime.store.get(
-                workspace_id=workspace, record_id=f"schema:{run['source_id']}"
+                workspace_id=workspace, record_id=f"schema:{source_id}"
             ).value
         except (KeyError, HTTPException) as exc:
             raise RunBlocked(
                 "Configure and inspect this source, and select an available playbook.",
                 exc.status_code if isinstance(exc, HTTPException) else 409,
             ) from exc
-        try:
-            skill = runtime.skills.get_published(run["skill_id"])
-        except KeyError as exc:
-            raise RunBlocked("Selected playbook is not published.", 422) from exc
-        if not work_request and runtime.provider.config.kind == "deterministic":
-            raise RunBlocked(
-                "Configure a real local or hosted model. "
-                "Replay providers cannot investigate sources."
-            )
         if source.get("status") != "ready":
             raise RunBlocked("Inspect the source before starting an investigation.")
         readiness = source.get("readiness") or {}
@@ -199,12 +251,6 @@ class RunAPI:
         dsn = resolve_connection(runtime, source["secret_ref"])
         if not dsn:
             raise RunBlocked("Source credential reference is not configured on the server.")
-        if (
-            not work_request
-            and runtime.provider.capabilities.external_egress
-            and not source.get("allow_external_egress")
-        ):
-            raise RunBlocked("This source does not permit external model processing.", 403)
         snapshot = SchemaSnapshot.model_validate(
             {k: v for k, v in snapshot_record.items() if k != "record_type"}
         )
@@ -217,53 +263,140 @@ class RunAPI:
             allowed_schemas=tuple(source["allowed_schemas"]),
             allowed_tables=tables,
         )
+        try:
+            for policy in policy_obligations.values():
+                obligations = intersect_obligations(policy, obligations)
+        except PermissionError as exc:
+            raise RunBlocked("Source and deployment policy scopes do not overlap.", 403) from exc
+        return SourceAdmission(source, snapshot, policy_obligations, obligations, dsn)
+
+    def reviewed_contract(
+        self,
+        workspace: str,
+        source: dict,
+        snapshot: SchemaSnapshot,
+        obligations: Obligation,
+        contract_id: str,
+        version: int,
+    ) -> WorkOutcomeContract:
+        """Require the immutable review receipt and verify its current scope."""
+        runtime = self.runtime
+        try:
+            saved_contract = runtime.store.get(
+                workspace_id=workspace, record_id=record_id(contract_id, version)
+            ).value
+            contract = WorkOutcomeContract.model_validate(saved_contract["definition"])
+            runtime.audit.require_valid()
+            receipts = runtime.audit.entries
+            if (
+                contract.id != contract_id
+                or contract.version != version
+                or not any(
+                    entry.workspace_id == workspace
+                    and entry.action == "core.source.manage"
+                    and entry.outcome == "allowed"
+                    and entry.resource == contract.source_id
+                    and entry.details.get("operation") == "review_work_outcome"
+                    and entry.details.get("contract_id") == contract.id
+                    and entry.details.get("version") == contract.version
+                    and entry.details.get("definition_hash") == stable_hash(saved_contract)
+                    for entry in receipts
+                )
+            ):
+                raise ValueError("Contract has no matching immutable review receipt.")
+            if not reviewed_source_matches(saved_contract, source, workspace, receipts):
+                raise ValueError("Source configuration changed. Review a new contract version.")
+            admit(contract, source["id"], snapshot, obligations)
+        except (KeyError, ValueError) as exc:
+            raise RunBlocked(
+                "A current, source-scoped reviewed export contract is required."
+            ) from exc
+        return contract
+
+    def admit_run(
+        self,
+        principal: Principal,
+        source_id: str,
+        skill_id: str,
+        scope: WorkOutcomeRequest | None,
+    ) -> RunAdmission:
+        runtime = self.runtime
+        access = self.admit_source(principal, source_id)
+        try:
+            skill = runtime.skills.get_published(skill_id)
+        except KeyError as exc:
+            raise RunBlocked("Selected playbook is not published.", 422) from exc
+        if scope is None and runtime.provider.config.kind == "deterministic":
+            raise RunBlocked(
+                "Configure a real local or hosted model. "
+                "Replay providers cannot investigate sources."
+            )
+        if (
+            scope is None
+            and runtime.provider.capabilities.external_egress
+            and not access.source.get("allow_external_egress")
+        ):
+            raise RunBlocked("This source does not permit external model processing.", 403)
         sql_binding = next((item for item in skill.tools if item.tool == "core.sql.select"), None)
         if sql_binding is None or not sql_binding.enabled:
             raise RunBlocked("Selected playbook does not enable read-only SQL.")
         try:
-            for action in policy_actions:
-                obligations = intersect_obligations(policy_obligations[action], obligations)
-            obligations = _effective_obligations(obligations, sql_binding.settings)
+            obligations = _effective_obligations(access.obligations, sql_binding.settings)
         except PermissionError as exc:
             raise RunBlocked(
                 "Source, deployment policy and playbook scopes do not overlap. "
                 "Choose a compatible playbook or review the backend allowlist and source scope."
             ) from exc
-        snapshot = snapshot.scoped(obligations.allowed_tables)
         contract = None
-        if work_request:
-            scope = WorkOutcomeRequest.model_validate(work_request)
-            try:
-                saved_contract = runtime.store.get(
-                    workspace_id=workspace, record_id=record_id(scope.contract_id, scope.version)
-                ).value
-                contract = WorkOutcomeContract.model_validate(saved_contract["definition"])
-                runtime.audit.require_valid()
-                if (
-                    contract.id != scope.contract_id
-                    or contract.version != scope.version
-                    or not any(
-                        entry.workspace_id == workspace
-                        and entry.action == "core.source.manage"
-                        and entry.outcome == "allowed"
-                        and entry.resource == contract.source_id
-                        and entry.details.get("operation") == "review_work_outcome"
-                        and entry.details.get("contract_id") == contract.id
-                        and entry.details.get("version") == contract.version
-                        and entry.details.get("definition_hash") == stable_hash(saved_contract)
-                        for entry in runtime.audit.entries
-                    )
-                ):
-                    raise ValueError("Contract has no matching immutable review receipt.")
-                if not reviewed_source_matches(
-                    saved_contract, source, workspace, runtime.audit.entries
-                ):
-                    raise ValueError("Source configuration changed. Review a new contract version.")
-                admit(contract, source["id"], snapshot, obligations)
-            except (KeyError, ValueError) as exc:
-                raise RunBlocked(
-                    "A current, source-scoped reviewed export contract is required."
-                ) from exc
+        if scope is not None:
+            contract = self.reviewed_contract(
+                principal.workspace_id,
+                access.source,
+                access.snapshot.scoped(obligations.allowed_tables),
+                obligations,
+                scope.contract_id,
+                scope.version,
+            )
+        return RunAdmission(access, skill, sql_binding, obligations, contract)
+
+    def execute(self, workspace, run, observe, check, coordinator):
+        runtime = self.runtime
+        if runtime.settings.mode != "connected":
+            raise RunBlocked(_MIGRATION_MODE_ERROR)
+        if workspace != runtime.settings.workspace_id:
+            raise RunBlocked("Investigation does not belong to the configured workspace.")
+        principal = workspace_principal(workspace)
+        from opsgraph.orchestration.conversation import capability_reply
+
+        reply = capability_reply(run["question"])
+        work_request = run.get("work_outcome")
+        if reply and not work_request:
+            self.authorize(principal, "core.investigation.connected", run["source_id"])
+            check()
+            return {
+                "response_kind": "conversation",
+                "assistant_message": reply,
+                "answer": {"summary": reply, "findings": [], "limitations": []},
+                "plan": {
+                    "queries": [],
+                    "rationale": "Conversation without database access",
+                    "clarification": None,
+                },
+            }
+        scope = WorkOutcomeRequest.model_validate(work_request) if work_request else None
+        admission = self.admit_run(principal, run["source_id"], run["skill_id"], scope)
+        source, dsn, policy_obligations = (
+            admission.source.source,
+            admission.source.dsn,
+            admission.source.policy,
+        )
+        skill, sql_binding, obligations, contract = (
+            admission.skill,
+            admission.sql_binding,
+            admission.obligations,
+            admission.contract,
+        )
+        snapshot = admission.source.snapshot.scoped(obligations.allowed_tables)
         tables = obligations.allowed_tables
         frozen_skills = SkillRepository(tools=runtime.tools, policy_ceiling=obligations)
         # Apply stricter current policy to this execution copy, preserving published content.
@@ -417,7 +550,7 @@ class RunAPI:
             try:
                 current_policy = {
                     action: self.authorize(principal, action, source["id"])
-                    for action in policy_actions
+                    for action in policy_obligations
                 }
                 current = runtime.store.get(
                     workspace_id=workspace, record_id=f"source:{source['id']}"
@@ -597,8 +730,24 @@ class RunAPI:
     def _routes(self):
         router = self.router
 
-        @router.post("/api/runs", status_code=202)
+        auth_error = {"model": ApiError, "description": "Missing or invalid workspace key"}
+        missing = {"model": ApiError, "description": "Run not found in this workspace"}
+
+        @router.post(
+            "/api/runs",
+            status_code=202,
+            operation_id="create_investigation_run",
+            responses={
+                202: {"model": RunRecord},
+                401: auth_error,
+                403: {"model": ApiError, "description": "Policy denied execution"},
+                409: {"model": ApiError, "description": "Request conflicts with saved state"},
+                429: {"model": ApiError, "description": "Investigation queue is full"},
+                503: {"model": ApiError, "description": "Local coordinator is unavailable"},
+            },
+        )
         def create(body: RunRequest, principal: Annotated[Principal, Depends(require_principal)]):
+            """Queue a run. Use a stable request ID when retrying the same submission."""
             return self.submit(body, principal)
 
         @router.get("/api/conversations")
@@ -617,14 +766,22 @@ class RunAPI:
             except KeyError:
                 raise HTTPException(404, "conversation not found") from None
 
-        @router.get("/api/runs")
+        @router.get(
+            "/api/runs",
+            operation_id="list_investigation_runs",
+            responses={200: {"model": list[RunRecord]}, 401: auth_error},
+        )
         def listing(
             workspace: Annotated[str, Depends(require_workspace)],
             limit: int = Query(default=100, ge=1, le=100),
         ):
             return self.store.list(workspace, limit)
 
-        @router.get("/api/runs/{run_id}")
+        @router.get(
+            "/api/runs/{run_id}",
+            operation_id="get_investigation_run",
+            responses={200: {"model": RunRecord}, 401: auth_error, 404: missing},
+        )
         def detail(run_id: str, workspace: Annotated[str, Depends(require_workspace)]):
             return self.get(workspace, run_id)
 
@@ -636,7 +793,16 @@ class RunAPI:
                 headers={"Content-Disposition": f'attachment; filename="{run["id"]}.json"'},
             )
 
-        @router.post("/api/runs/{run_id}/report")
+        @router.post(
+            "/api/runs/{run_id}/report",
+            operation_id="build_saved_investigation_report",
+            responses={
+                200: {"model": ReportResult},
+                401: auth_error,
+                404: missing,
+                422: {"description": "Invalid section options or report exceeds size limit"},
+            },
+        )
         def report(
             run_id: str,
             body: ReportOptions,

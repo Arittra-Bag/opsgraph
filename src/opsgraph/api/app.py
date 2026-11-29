@@ -13,7 +13,9 @@ from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from opsgraph import __version__
 from opsgraph.api.dependencies import require_principal, require_workspace
+from opsgraph.api.loopback import MCP_PATH, MCPIntegrationStatus, loopback_origin
 from opsgraph.api.postgres_errors import PostgresHTTPError, postgres_error_response
+from opsgraph.api.reference import ApiError, install_rest_reference
 from opsgraph.audit import AuditChain, AuditIntegrityError, SQLiteAuditChain
 from opsgraph.brokers import (
     ConnectorUnavailable,
@@ -52,8 +54,20 @@ from opsgraph.source_connections import (
 runtime = get_runtime()
 WEB = runtime.settings.web_root
 
-app = FastAPI(title="OpsGraph", version=__version__)
+app = FastAPI(
+    title="OpsGraph REST API",
+    version=__version__,
+    description=(
+        "Private single-operator workspace API. Protected operations require "
+        "`X-OpsGraph-Key`. Use the interactive reference on loopback. "
+        "The optional MCP interface publishes its own separate tool catalog."
+    ),
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
+)
 app.add_exception_handler(PostgresHTTPError, postgres_error_response)
+install_rest_reference(app)
 
 
 @app.exception_handler(SetupError)
@@ -196,7 +210,7 @@ async def prevent_api_response_caching(request: Request, call_next):
     """Keep workspace data out of browser and intermediary response caches."""
 
     response = await call_next(request)
-    if request.url.path.startswith("/api/"):
+    if request.url.path.startswith("/api/") or request.url.path in {MCP_PATH, f"{MCP_PATH}/"}:
         response.headers["Cache-Control"] = "no-store"
         response.headers["Pragma"] = "no-cache"
     return response
@@ -617,6 +631,20 @@ def bootstrap():
             "Connected mode requires a separately provisioned read-only PostgreSQL role.",
         ],
     }
+
+
+@app.get(
+    "/api/integrations/mcp",
+    operation_id="get_local_mcp_integration",
+    responses={401: {"model": ApiError, "description": "Missing or invalid workspace key"}},
+)
+def local_mcp_integration(
+    request: Request, _: Annotated[str, Depends(require_workspace)]
+) -> MCPIntegrationStatus:
+    """Return the canonical local endpoint when this backend has MCP enabled."""
+    origin = loopback_origin(request)
+    url = f"{origin}{MCP_PATH}" if runtime.settings.mcp_enabled and origin else None
+    return MCPIntegrationStatus(enabled=runtime.settings.mcp_enabled, url=url)
 
 
 @app.get("/api/sources")
@@ -1503,3 +1531,8 @@ app.include_router(router_for(runtime, run_api))
 from opsgraph.api.work_outcomes import router_for as work_outcome_router_for  # noqa: E402
 
 app.include_router(work_outcome_router_for(runtime, authorize))
+
+if runtime.settings.mcp_enabled:
+    from opsgraph.api.mcp_server import install_mcp
+
+    install_mcp(app, run_api)

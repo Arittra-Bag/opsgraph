@@ -60,6 +60,7 @@ class Settings(BaseSettings):
     mode: Literal["sample", "connected"] = Field(default="connected", alias="OPSGRAPH_MODE")
     api_key: str = Field(default="", alias="OPSGRAPH_API_KEY", repr=False)
     workspace_id: str = Field(default="local-workspace", alias="OPSGRAPH_WORKSPACE_ID")
+    mcp_enabled: bool = Field(default=False, alias="OPSGRAPH_MCP_ENABLED")
     egress_enabled: bool = Field(default=False, alias="OPSGRAPH_EGRESS_ENABLED")
     model_provider: Literal["deterministic", "anthropic", "openai_compatible"] = Field(
         default="openai_compatible", alias="OPSGRAPH_MODEL_PROVIDER"

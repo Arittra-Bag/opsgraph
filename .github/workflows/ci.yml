@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - develop
   pull_request:
 
 permissions:
@@ -102,6 +103,14 @@ jobs:
         run: >-
           uv run --locked --no-sync --no-build python -m pytest -q
           tests/missed_work/test_postgres.py tests/missed_work/test_work_outcome_api.py
+          tests/missed_work/test_mcp_work_outcomes.py
+      - name: Start a bounded investigation through a real MCP client
+        env:
+          OPSGRAPH_CI_POSTGRES_OWNER_DSN: >-
+            postgresql://postgres:${{ github.run_id }}@127.0.0.1:5432/opsgraph_ci
+        run: >-
+          uv run --locked --no-sync --no-build python -m pytest -q
+          tests/integration/test_local_mcp.py -k headless_bounded_investigation
 
   fixture-compatibility:
     name: Fixture compatibility — ${{ matrix.label }} — no live PostgreSQL/model
@@ -217,10 +226,18 @@ jobs:
           retention-days: 3
 
   container-smoke:
-    name: Container configuration smoke — Ubuntu 24.04 x64
+    name: Container configuration smoke — Ubuntu 24.04 ${{ matrix.arch }}
     needs: quality-package
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -239,6 +256,7 @@ jobs:
             --tmpfs /tmp:size=64m,mode=1770,uid=10001,gid=10001 \
             --mount type=volume,source=opsgraph-ci-state,target=/data \
             --env OPSGRAPH_API_KEY=ci-key-with-at-least-24-chars \
+            --env OPSGRAPH_MCP_ENABLED=true \
             opsgraph-ci
           for attempt in $(seq 1 20); do
             if curl --fail --silent http://127.0.0.1:8000/api/health; then break; fi
@@ -246,6 +264,17 @@ jobs:
             sleep 1
           done
           curl --fail --silent http://127.0.0.1:8000/assets/static/app.js >/dev/null
+          curl --fail --silent \
+            --header 'X-OpsGraph-Key: ci-key-with-at-least-24-chars' \
+            http://127.0.0.1:8000/api/integrations/mcp |
+            jq -e '.enabled == true and .url == "http://127.0.0.1:8000/mcp"'
+          curl --fail --silent \
+            --header 'X-OpsGraph-Key: ci-key-with-at-least-24-chars' \
+            --header 'Accept: application/json, text/event-stream' \
+            --header 'Content-Type: application/json' \
+            --data '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"container-smoke","version":"1"}}}' \
+            http://127.0.0.1:8000/mcp |
+            jq -e '.result.protocolVersion == "2025-11-25"'
       - name: Verify Compose configuration
         run: >-
           OPSGRAPH_API_KEY=ci-key-with-at-least-24-chars

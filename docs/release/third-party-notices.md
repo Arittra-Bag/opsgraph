@@ -29,6 +29,31 @@ These inventories and source records identify the delivered artifact set; they
 are not legal or security certification. See [stable distribution](distribution.md)
 for the complete 1.0.0 artifact contract.
 
+## Local API reference and MCP
+
+The V2 [source manifest](notices/source-manifest-2.0.0.json) is bound to its
+runtime lock and covers the FastMCP and MCP SDK dependencies separately from the
+historical 1.0.0 package. The offline REST reference ships the exact JavaScript,
+CSS, Apache-2.0 license and notices from Swagger UI Dist 5.36.0 inside
+`opsgraph/api/_swagger`. The V2 source manifest includes both the matching
+Swagger UI upstream source and the original npm distribution. The [MCP ADR](../adr/0001-local-fastmcp.md)
+records the distribution integrity and version.
+
+The V2 source manifest also records sources and build recipes for native code
+introduced by the MCP dependencies:
+
+| Component | Included material and platform scope |
+| --- | --- |
+| cryptography 50.0.2 | PyCA source and build recipes; static OpenSSL 4.0.3 source for Linux x64/arm64, macOS arm64 and Windows x64. OpenSSL [license](notices/OpenSSL-4.0.3-LICENSE.txt), [authors](notices/OpenSSL-4.0.3-AUTHORS.md), and [acknowledgements](notices/OpenSSL-4.0.3-ACKNOWLEDGEMENTS.md). |
+| cryptography 50.0.2 and rpds-py 2026.9.1 | Locked Cargo crate archives and upstream Rust standard-library source 1.98.1 (cryptography on all targets; rpds-py on macOS arm64 and Windows x64) and 1.99.0 (rpds-py on Linux x64/arm64). The [Rust notices](notices/Rust-native-NOTICES.txt) identify the original archive members and their hashes; the archives retain the exact original bytes. |
+| CFFI 2.1.1 | Original CFFI source and build recipe, [libffi 3.4.6 license](notices/libffi-3.4.6-LICENSE.txt) for the statically linked Linux x64/arm64 library, and the distinct [Windows x64 vendored libffi license](notices/CFFI-Windows-libffi-LICENSE.txt). The inspected macOS arm64 wheel uses system libffi. |
+| caio 0.12.10 | Original caio source and build recipe. [Threadpool notice](notices/caio-threadpool-NOTICE.txt) for the C sources built into the Linux x64/arm64 and macOS arm64 wheels. The inspected Windows x64 wheel is pure Python. |
+| pywin32 Build 312 | Commit-pinned upstream source, including Scintilla and MAPIStubLibrary. The Windows x64 wheel retains the upstream license and applicable component notices, including MAPI's separate notice. |
+
+The platform descriptions identify the inspected wheel families. Check the
+inventory of the exact final wheelhouses and container images before publishing.
+This record does not establish a byte-for-byte upstream wheel rebuild.
+
 ## Database hosting logos
 
 The source chooser bundles PostgreSQL, Supabase, AWS, Google Cloud, Azure and

@@ -269,6 +269,15 @@ jobs:
           output.write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\n", encoding="utf-8")
           print(json.dumps(checks, sort_keys=True))
           PY
+      - name: Exercise connected MCP investigations and export audits
+        env:
+          OPSGRAPH_CI_POSTGRES_OWNER_DSN: >-
+            postgresql://postgres:${{ github.run_id }}@127.0.0.1:5432/opsgraph_ci_release
+          OPSGRAPH_MISSED_WORK_OWNER_DSN: >-
+            postgresql://postgres:${{ github.run_id }}@127.0.0.1:5432/opsgraph_ci_release
+        run: >-
+          uv run --locked --no-sync --no-build python -m pytest -q
+          tests/integration/test_local_mcp.py tests/missed_work/test_mcp_work_outcomes.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: release-connected-${{ needs.validate-tag.outputs.source_commit }}

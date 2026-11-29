@@ -1,21 +1,27 @@
 import secrets
 from typing import Annotated
 
-from fastapi import Depends, Header, HTTPException
+from fastapi import Depends, HTTPException, Security
+from fastapi.security import APIKeyHeader
 
 from opsgraph.config import Settings, get_settings
 from opsgraph.domain import Principal
 
+WORKSPACE_KEY_HEADER = "X-OpsGraph-Key"
+workspace_key = APIKeyHeader(
+    name=WORKSPACE_KEY_HEADER,
+    scheme_name="OpsGraphWorkspaceKey",
+    description="Private local workspace key. Enter the value only.",
+    auto_error=False,
+)
 
-def require_workspace(
-    settings: Annotated[Settings, Depends(get_settings)],
-    x_opsgraph_key: Annotated[str | None, Header()] = None,
-) -> str:
+
+def authenticate_workspace(settings: Settings, key: str | None) -> str:
     """Authenticate the one trusted operator for this private workspace."""
 
     try:
-        valid = bool(x_opsgraph_key) and secrets.compare_digest(
-            x_opsgraph_key.encode("utf-8"), settings.api_key.encode("utf-8")
+        valid = bool(key) and secrets.compare_digest(
+            key.encode("utf-8"), settings.api_key.encode("utf-8")
         )
     except UnicodeError:
         valid = False
@@ -24,11 +30,22 @@ def require_workspace(
     return settings.workspace_id
 
 
-def require_principal(
-    workspace_id: Annotated[str, Depends(require_workspace)],
-) -> Principal:
+def require_workspace(
+    settings: Annotated[Settings, Depends(get_settings)],
+    x_opsgraph_key: Annotated[str | None, Security(workspace_key)] = None,
+) -> str:
+    return authenticate_workspace(settings, x_opsgraph_key)
+
+
+def workspace_principal(workspace_id: str) -> Principal:
     return Principal(
         subject="local-operator",
         workspace_id=workspace_id,
         roles=frozenset({"analyst"}),
     )
+
+
+def require_principal(
+    workspace_id: Annotated[str, Depends(require_workspace)],
+) -> Principal:
+    return workspace_principal(workspace_id)
