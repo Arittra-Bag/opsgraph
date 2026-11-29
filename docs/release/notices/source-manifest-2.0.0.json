@@ -60,6 +60,94 @@
         "psycopg_c-3.3.5.tar.gz"
       ],
       "rationale": "The binary distribution maps to psycopg_c, the pinned upstream tree and build inputs, plus the exact native-library and downstream source inputs recorded for the three CPython 3.11 wheelhouses."
+    },
+    "caio": {
+      "version": "0.12.10",
+      "files": [
+        "caio-0.12.10.tar.gz",
+        "caio-0.12.10-github-source.tar.gz"
+      ],
+      "rationale": "The sdist includes the threadpool C sources and its source-header notices. The exact upstream tree includes native CI and wheel publishing inputs."
+    },
+    "cffi": {
+      "version": "2.1.1",
+      "files": [
+        "cffi-2.1.1.tar.gz",
+        "cffi-2.1.1-github-source.tar.gz",
+        "libffi-3.4.6-tagged-source.tar.gz"
+      ],
+      "rationale": "The tagged CFFI tree contains the Windows x64 CPython-derived libffi sources, notice, and wheel build workflow; Linux x64 and arm64 statically link libffi 3.4.6 using that workflow. The inspected macOS wheel uses system libffi."
+    },
+    "cryptography": {
+      "version": "50.0.2",
+      "files": [
+        "cryptography-50.0.2.tar.gz",
+        "cryptography-50.0.2-github-source.tar.gz",
+        "openssl-4.0.3.tar.gz",
+        "pyca-infra-openssl-4.0.3-source.tar.gz",
+        "rust-src-1.98.1.tar.xz",
+        "asn1-0.24.1.crate",
+        "asn1_derive-0.24.1.crate",
+        "base64-0.23.0.crate",
+        "bitflags-2.13.1.crate",
+        "cc-1.4.0.crate",
+        "cfg-if-1.0.4.crate",
+        "find-msvc-tools-0.1.9.crate",
+        "foreign-types-0.3.2.crate",
+        "foreign-types-shared-0.1.1.crate",
+        "heck-0.5.0.crate",
+        "itoa-1.0.18.crate",
+        "libc-0.2.189.crate",
+        "once_cell-1.21.4.crate",
+        "openssl-0.10.81.crate",
+        "openssl-macros-0.1.1.crate",
+        "openssl-sys-0.9.117.crate",
+        "pem-4.0.0.crate",
+        "pkg-config-0.3.33.crate",
+        "portable-atomic-1.14.0.crate",
+        "proc-macro2-1.0.107.crate",
+        "pyo3-0.29.2.crate",
+        "pyo3-build-config-0.29.2.crate",
+        "pyo3-ffi-0.29.2.crate",
+        "pyo3-macros-0.29.2.crate",
+        "pyo3-macros-backend-0.29.2.crate",
+        "quote-1.0.47.crate",
+        "self_cell-1.3.0.crate",
+        "shlex-2.0.1.crate",
+        "syn-2.0.119.crate",
+        "target-lexicon-0.13.5.crate",
+        "unicode-ident-1.0.24.crate",
+        "vcpkg-0.2.15.crate"
+      ],
+      "rationale": "Wheel SBOMs for macOS arm64, Windows x64, and Linux x64/arm64 identify static OpenSSL 4.0.3. Include the exact sdist, release and infrastructure build recipes, OpenSSL release, locked Cargo registry sources, and Rust 1.98.1 library source."
+    },
+    "rpds-py": {
+      "version": "2026.9.1",
+      "files": [
+        "rpds_py-2026.9.1.tar.gz",
+        "rpds-py-2026.9.1-github-source.tar.gz",
+        "rust-src-1.98.1.tar.xz",
+        "rust-src-1.99.0.tar.xz",
+        "heck-0.5.0.crate",
+        "archery-1.2.3.crate",
+        "libc-0.2.177.crate",
+        "once_cell-1.21.3.crate",
+        "portable-atomic-1.11.1.crate",
+        "proc-macro2-1.0.103.crate",
+        "pyo3-0.29.3.crate",
+        "pyo3-build-config-0.29.3.crate",
+        "pyo3-ffi-0.29.3.crate",
+        "pyo3-macros-0.29.3.crate",
+        "pyo3-macros-backend-0.29.3.crate",
+        "quote-1.0.42.crate",
+        "rpds-1.2.1.crate",
+        "smallvec-1.15.1.crate",
+        "syn-2.0.111.crate",
+        "target-lexicon-0.13.3.crate",
+        "triomphe-0.1.16.crate",
+        "unicode-ident-1.0.22.crate"
+      ],
+      "rationale": "Include the exact sdist, upstream wheel build recipes, Cargo.lock registry sources, and both Rust library sources identified in the wheels: 1.98.1 for macOS arm64 and Windows x64, and 1.99.0 for Linux x64 and arm64."
     }
   },
   "sources": [
@@ -150,8 +238,6 @@
       "size": 52573
     },
     {
-      "name": "caio",
-      "version": "0.12.10",
       "file": "caio-0.12.10.tar.gz",
       "source": "https://files.pythonhosted.org/packages/66/66/a36d1367bd5ef70b6b97b2fb502f682106555e9e49e229f35c0a49d154d5/caio-0.12.10.tar.gz",
       "sha256": "5cecc44c04d5c6291d98b61bdba999f49a7e58dff2d782b4bb0642dc6f7ecf58",
@@ -166,8 +252,6 @@
       "size": 138112
     },
     {
-      "name": "cffi",
-      "version": "2.1.1",
       "file": "cffi-2.1.1.tar.gz",
       "source": "https://files.pythonhosted.org/packages/9e/ef/008a1939e372c06329a3fce4279c02f328488f3526744906eeec3da7ad5f/cffi-2.1.1.tar.gz",
       "sha256": "dd31f52ea1086513bb9df30f8fcee9b8918323ae067a3d5b78bc826a000712be",
@@ -210,8 +294,6 @@
       "source": "https://raw.githubusercontent.com/psycopg/psycopg/ea542c9534cc9841d50450e0c156b549cc6c805a/tools/ci/copy_to_binary.py"
     },
     {
-      "name": "cryptography",
-      "version": "50.0.2",
       "file": "cryptography-50.0.2.tar.gz",
       "source": "https://files.pythonhosted.org/packages/9d/af/182eb91b0df3fe75c4d9f26fe70684569566745f6ba7e5c9c73a862c5252/cryptography-50.0.2.tar.gz",
       "sha256": "7b46165bb56eb4704e2eaaf86f3c940d19154535d9b0ca7d6d590b04060e00d5",
@@ -883,8 +965,6 @@
       "size": 326270
     },
     {
-      "name": "rpds-py",
-      "version": "2026.9.1",
       "file": "rpds_py-2026.9.1.tar.gz",
       "source": "https://files.pythonhosted.org/packages/42/68/3bd46b8a5e01d3c2ebdf9c5e9497912e3fe0cde02bac21a7130ca866e403/rpds_py-2026.9.1.tar.gz",
       "sha256": "4793ef7f78268b124b73fa933440f01d258bbae01de9fa53e9080c9ab0425a12",
@@ -1049,6 +1129,354 @@
       "source": "https://files.pythonhosted.org/packages/fd/aa/3e0508d5a5dd96529cdc5a97011299056e14c6505b678fd58938792794b1/zstandard-0.25.0.tar.gz",
       "sha256": "7713e1179d162cf5c7906da876ec2ccb9c3a9dcbdffef0cc7f70c3667a205f0b",
       "size": 711513
+    },
+    {
+      "file": "caio-0.12.10-github-source.tar.gz",
+      "source": "https://codeload.github.com/mosquito/caio/tar.gz/9e49fd0afac0e00feb8cc535c90106695f2bc902",
+      "sha256": "4f2a9553c66e3efeabcc0ee0f3ca7cf96f43c87877206054a923da1079ad75a4",
+      "size": 189008
+    },
+    {
+      "file": "cffi-2.1.1-github-source.tar.gz",
+      "source": "https://codeload.github.com/python-cffi/cffi/tar.gz/fd33e7700f0ebafe6f30bd5053f13327221b77a2",
+      "sha256": "3c63006cdf332696a1e16b76e0c6aed38c17208e5de26737459ae6125c091482",
+      "size": 540132
+    },
+    {
+      "file": "libffi-3.4.6-tagged-source.tar.gz",
+      "source": "https://codeload.github.com/libffi/libffi/tar.gz/3d0ce1e6fcf19f853894862abcbac0ae78a7be60",
+      "sha256": "148ebda16fc2dde2f0538541e7078ecf24628bbbf716fb5367e047192ebb806f",
+      "size": 598576
+    },
+    {
+      "file": "cryptography-50.0.2-github-source.tar.gz",
+      "source": "https://codeload.github.com/pyca/cryptography/tar.gz/4dda5c7fe4ae71b8925f2551910a0ef959df9c7a",
+      "sha256": "6471dd1d85685ec951a5457b1098161b73cccd165d267a420487ce1256bdd0eb",
+      "size": 58532666
+    },
+    {
+      "file": "openssl-4.0.3.tar.gz",
+      "source": "https://github.com/openssl/openssl/releases/download/openssl-4.0.3/openssl-4.0.3.tar.gz",
+      "sha256": "325b5c806167c13b40b1ffeadfe0248197c00eccc4cf123ec1e28d2d2fd216d9",
+      "size": 55235667
+    },
+    {
+      "file": "pyca-infra-openssl-4.0.3-source.tar.gz",
+      "source": "https://codeload.github.com/pyca/infra/tar.gz/c1802174fe970ea502862b3a391e2519d8f19b2d",
+      "sha256": "cc211f4b22140b118454e382bf7bd37b59fbf81dd195f22bd5472e14f6fe973f",
+      "size": 15513
+    },
+    {
+      "file": "rust-src-1.98.1.tar.xz",
+      "source": "https://static.rust-lang.org/dist/rust-src-1.98.1.tar.xz",
+      "sha256": "5c846ebcebcc7e2e0777a4cdaa12051691593f16a7e94edbae5e6241cc62d98c",
+      "size": 5741168
+    },
+    {
+      "file": "asn1-0.24.1.crate",
+      "source": "https://static.crates.io/crates/asn1/asn1-0.24.1.crate",
+      "sha256": "c9795210620c0cb3f9a7ce4f882808c38e1ef7b347c90591dceae0886e031fb1",
+      "size": 50502
+    },
+    {
+      "file": "asn1_derive-0.24.1.crate",
+      "source": "https://static.crates.io/crates/asn1_derive/asn1_derive-0.24.1.crate",
+      "sha256": "909e307f1cc32bb8bccbd98f446e6d1bf03fa30f7b53a4337da7181ad30fa11a",
+      "size": 9534
+    },
+    {
+      "file": "base64-0.23.0.crate",
+      "source": "https://static.crates.io/crates/base64/base64-0.23.0.crate",
+      "sha256": "b25655df2c3cdd83c5e5b293b88acd880332b2ddadd7c30ac43144fdc0033da9",
+      "size": 93578
+    },
+    {
+      "file": "bitflags-2.13.1.crate",
+      "source": "https://static.crates.io/crates/bitflags/bitflags-2.13.1.crate",
+      "sha256": "b588b76d00fde79687d7646a9b5bdf3cc0f655e0bbd080335a95d7e96f3587da",
+      "size": 51395
+    },
+    {
+      "file": "cc-1.4.0.crate",
+      "source": "https://static.crates.io/crates/cc/cc-1.4.0.crate",
+      "sha256": "5add81bb678e6cb321aff7fa0dc7689ad82b112dbc032cea19f91d6b8e3582b9",
+      "size": 97878
+    },
+    {
+      "file": "cfg-if-1.0.4.crate",
+      "source": "https://static.crates.io/crates/cfg-if/cfg-if-1.0.4.crate",
+      "sha256": "9330f8b2ff13f34540b44e946ef35111825727b38d33286ef986142615121801",
+      "size": 9360
+    },
+    {
+      "file": "find-msvc-tools-0.1.9.crate",
+      "source": "https://static.crates.io/crates/find-msvc-tools/find-msvc-tools-0.1.9.crate",
+      "sha256": "5baebc0774151f905a1a2cc41989300b1e6fbb29aff0ceffa1064fdd3088d582",
+      "size": 31493
+    },
+    {
+      "file": "foreign-types-0.3.2.crate",
+      "source": "https://static.crates.io/crates/foreign-types/foreign-types-0.3.2.crate",
+      "sha256": "f6f339eb8adc052cd2ca78910fda869aefa38d22d5cb648e6485e4d3fc06f3b1",
+      "size": 7504
+    },
+    {
+      "file": "foreign-types-shared-0.1.1.crate",
+      "source": "https://static.crates.io/crates/foreign-types-shared/foreign-types-shared-0.1.1.crate",
+      "sha256": "00b0228411908ca8685dba7fc2cdd70ec9990a6e753e89b6ac91a84c40fbaf4b",
+      "size": 5672
+    },
+    {
+      "file": "heck-0.5.0.crate",
+      "source": "https://static.crates.io/crates/heck/heck-0.5.0.crate",
+      "sha256": "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea",
+      "size": 11517
+    },
+    {
+      "file": "itoa-1.0.18.crate",
+      "source": "https://static.crates.io/crates/itoa/itoa-1.0.18.crate",
+      "sha256": "8f42a60cbdf9a97f5d2305f08a87dc4e09308d1276d28c869c684d7777685682",
+      "size": 15935
+    },
+    {
+      "file": "libc-0.2.189.crate",
+      "source": "https://static.crates.io/crates/libc/libc-0.2.189.crate",
+      "sha256": "3eaf3ede3fee6db1a4c2ee091bf8a8b4dccdc6d17f656fb07896ee72867612f2",
+      "size": 851502
+    },
+    {
+      "file": "once_cell-1.21.4.crate",
+      "source": "https://static.crates.io/crates/once_cell/once_cell-1.21.4.crate",
+      "sha256": "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50",
+      "size": 35010
+    },
+    {
+      "file": "openssl-0.10.81.crate",
+      "source": "https://static.crates.io/crates/openssl/openssl-0.10.81.crate",
+      "sha256": "77823a27f0babb03091cb9ed9ef80af3b39dbc82f97e8fa530374b7dafd87a45",
+      "size": 311187
+    },
+    {
+      "file": "openssl-macros-0.1.1.crate",
+      "source": "https://static.crates.io/crates/openssl-macros/openssl-macros-0.1.1.crate",
+      "sha256": "a948666b637a0f465e8564c73e89d4dde00d72d4d473cc972f390fc3dcee7d9c",
+      "size": 5601
+    },
+    {
+      "file": "openssl-sys-0.9.117.crate",
+      "source": "https://static.crates.io/crates/openssl-sys/openssl-sys-0.9.117.crate",
+      "sha256": "b47e7e6bb2c38cd930d25a23b40fa52e068c10e85f3e03a7f5ba5aaca5713695",
+      "size": 76045
+    },
+    {
+      "file": "pem-4.0.0.crate",
+      "source": "https://static.crates.io/crates/pem/pem-4.0.0.crate",
+      "sha256": "d354a98a3d1251555de99e8fdd8afda05573c31b82f59063a7b0a29b5527f120",
+      "size": 18770
+    },
+    {
+      "file": "pkg-config-0.3.33.crate",
+      "source": "https://static.crates.io/crates/pkg-config/pkg-config-0.3.33.crate",
+      "sha256": "19f132c84eca552bf34cab8ec81f1c1dcc229b811638f9d283dceabe58c5569e",
+      "size": 21590
+    },
+    {
+      "file": "portable-atomic-1.14.0.crate",
+      "source": "https://static.crates.io/crates/portable-atomic/portable-atomic-1.14.0.crate",
+      "sha256": "3d20d5497ef88037a52ff98267d066e7f11fcc5e99bbfbd58a42336193aacec3",
+      "size": 200703
+    },
+    {
+      "file": "proc-macro2-1.0.107.crate",
+      "source": "https://static.crates.io/crates/proc-macro2/proc-macro2-1.0.107.crate",
+      "sha256": "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9",
+      "size": 59588
+    },
+    {
+      "file": "pyo3-0.29.2.crate",
+      "source": "https://static.crates.io/crates/pyo3/pyo3-0.29.2.crate",
+      "sha256": "4688ddedf473e32662b9b067670129a8afb8c18e351482c70d62ba4a88171e8b",
+      "size": 1255741
+    },
+    {
+      "file": "pyo3-build-config-0.29.2.crate",
+      "source": "https://static.crates.io/crates/pyo3-build-config/pyo3-build-config-0.29.2.crate",
+      "sha256": "f41027e41b4bd03f6e60f9f417fe24a6341a6bb744edd62b6f709f2a52ea30e9",
+      "size": 41104
+    },
+    {
+      "file": "pyo3-ffi-0.29.2.crate",
+      "source": "https://static.crates.io/crates/pyo3-ffi/pyo3-ffi-0.29.2.crate",
+      "sha256": "e591a95526fead067432c3b3a33fc74770b87b1e04e73671090d9c2055a2b327",
+      "size": 90029
+    },
+    {
+      "file": "pyo3-macros-0.29.2.crate",
+      "source": "https://static.crates.io/crates/pyo3-macros/pyo3-macros-0.29.2.crate",
+      "sha256": "73225868fc1cd84eef2c3c230ddb91273bf1de46aeb8a4248da76d32a0924a1c",
+      "size": 9044
+    },
+    {
+      "file": "pyo3-macros-backend-0.29.2.crate",
+      "source": "https://static.crates.io/crates/pyo3-macros-backend/pyo3-macros-backend-0.29.2.crate",
+      "sha256": "571575aa3749fa6216757dd47d2a3e7ef360f329a40f0666a9fbd14889024952",
+      "size": 93749
+    },
+    {
+      "file": "quote-1.0.47.crate",
+      "source": "https://static.crates.io/crates/quote/quote-1.0.47.crate",
+      "sha256": "1fbf4db142a473a8d80c26bbf18454ed458bf8d26c8219c331daecfdbd079001",
+      "size": 31622
+    },
+    {
+      "file": "self_cell-1.3.0.crate",
+      "source": "https://static.crates.io/crates/self_cell/self_cell-1.3.0.crate",
+      "sha256": "2ab42ca02749e120097e328d91d415325bdf43b1c72c4c8badf37375fe40a813",
+      "size": 23869
+    },
+    {
+      "file": "shlex-2.0.1.crate",
+      "source": "https://static.crates.io/crates/shlex/shlex-2.0.1.crate",
+      "sha256": "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba",
+      "size": 19332
+    },
+    {
+      "file": "syn-2.0.119.crate",
+      "source": "https://static.crates.io/crates/syn/syn-2.0.119.crate",
+      "sha256": "872831b642d1a07999a962a351ed35b955ea2cfc8f3862091e2a240a84f17297",
+      "size": 307407
+    },
+    {
+      "file": "target-lexicon-0.13.5.crate",
+      "source": "https://static.crates.io/crates/target-lexicon/target-lexicon-0.13.5.crate",
+      "sha256": "adb6935a6f5c20170eeceb1a3835a49e12e19d792f6dd344ccc76a985ca5a6ca",
+      "size": 26928
+    },
+    {
+      "file": "unicode-ident-1.0.24.crate",
+      "source": "https://static.crates.io/crates/unicode-ident/unicode-ident-1.0.24.crate",
+      "sha256": "e6e4313cd5fcd3dad5cafa179702e2b244f760991f45397d14d4ebf38247da75",
+      "size": 49298
+    },
+    {
+      "file": "vcpkg-0.2.15.crate",
+      "source": "https://static.crates.io/crates/vcpkg/vcpkg-0.2.15.crate",
+      "sha256": "accd4ea62f7bb7a82fe23066fb0957d48ef677f6eeb8215f372f52e48bb32426",
+      "size": 228735
+    },
+    {
+      "file": "rpds-py-2026.9.1-github-source.tar.gz",
+      "source": "https://codeload.github.com/crate-py/rpds/tar.gz/fc7a1853152f23ee056c07fc97bb2a63557553ed",
+      "sha256": "4611593e8c259a9c5dbe70d8afe22bde33a0f43e1c68b087421a6009b85ddf90",
+      "size": 64547
+    },
+    {
+      "file": "rust-src-1.99.0.tar.xz",
+      "source": "https://static.rust-lang.org/dist/rust-src-1.99.0.tar.xz",
+      "sha256": "3f1f9b7ed48f4596fc87889b7b3c61747336a55c9c22db1ab0c697e0aadb77aa",
+      "size": 5863232
+    },
+    {
+      "file": "archery-1.2.3.crate",
+      "source": "https://static.crates.io/crates/archery/archery-1.2.3.crate",
+      "sha256": "33ca55ee147b1926dbea904f50fe4902494e97bc742205abbbf10c709e43815f",
+      "size": 19957
+    },
+    {
+      "file": "libc-0.2.177.crate",
+      "source": "https://static.crates.io/crates/libc/libc-0.2.177.crate",
+      "sha256": "2874a2af47a2325c2001a6e6fad9b16a53b802102b528163885171cf92b15976",
+      "size": 792045
+    },
+    {
+      "file": "once_cell-1.21.3.crate",
+      "source": "https://static.crates.io/crates/once_cell/once_cell-1.21.3.crate",
+      "sha256": "42f5e15c9953c5e4ccceeb2e7382a716482c34515315f7b03532b8b4e8393d2d",
+      "size": 34534
+    },
+    {
+      "file": "portable-atomic-1.11.1.crate",
+      "source": "https://static.crates.io/crates/portable-atomic/portable-atomic-1.11.1.crate",
+      "sha256": "f84267b20a16ea918e43c6a88433c2d54fa145c92a811b5b047ccbe153674483",
+      "size": 185506
+    },
+    {
+      "file": "proc-macro2-1.0.103.crate",
+      "source": "https://static.crates.io/crates/proc-macro2/proc-macro2-1.0.103.crate",
+      "sha256": "5ee95bc4ef87b8d5ba32e8b7714ccc834865276eab0aed5c9958d00ec45f49e8",
+      "size": 60024
+    },
+    {
+      "file": "pyo3-0.29.3.crate",
+      "source": "https://static.crates.io/crates/pyo3/pyo3-0.29.3.crate",
+      "sha256": "700d18fa267b73b9b521fd7e13580e2f446916f176cacee1ab63fcc8191f1655",
+      "size": 1261077
+    },
+    {
+      "file": "pyo3-build-config-0.29.3.crate",
+      "source": "https://static.crates.io/crates/pyo3-build-config/pyo3-build-config-0.29.3.crate",
+      "sha256": "7b3fc0c4d08f6bb10e71fe39dfb9e2f59c6eb6854e22ec8092f50c69a4499adb",
+      "size": 41138
+    },
+    {
+      "file": "pyo3-ffi-0.29.3.crate",
+      "source": "https://static.crates.io/crates/pyo3-ffi/pyo3-ffi-0.29.3.crate",
+      "sha256": "dfc0b8e19df29aad7086cf977bb0c2a2f143e30567eb113e9cf72b62ca698330",
+      "size": 91291
+    },
+    {
+      "file": "pyo3-macros-0.29.3.crate",
+      "source": "https://static.crates.io/crates/pyo3-macros/pyo3-macros-0.29.3.crate",
+      "sha256": "6100e8a4b5eba53afaa5ed078364851a0b2499c553a44c31026b929049b49dc6",
+      "size": 9050
+    },
+    {
+      "file": "pyo3-macros-backend-0.29.3.crate",
+      "source": "https://static.crates.io/crates/pyo3-macros-backend/pyo3-macros-backend-0.29.3.crate",
+      "sha256": "6143877a16e82b5a727b7127ff4cd86858a24a28d745d72f43e6f227c7b1bdb3",
+      "size": 95162
+    },
+    {
+      "file": "quote-1.0.42.crate",
+      "source": "https://static.crates.io/crates/quote/quote-1.0.42.crate",
+      "sha256": "a338cc41d27e6cc6dce6cefc13a0729dfbb81c262b1f519331575dd80ef3067f",
+      "size": 31504
+    },
+    {
+      "file": "rpds-1.2.1.crate",
+      "source": "https://static.crates.io/crates/rpds/rpds-1.2.1.crate",
+      "sha256": "e025feb26210bc196b908e72deb063b1b4000754304341cbc168a1e72c857ebc",
+      "size": 75113
+    },
+    {
+      "file": "smallvec-1.15.1.crate",
+      "source": "https://static.crates.io/crates/smallvec/smallvec-1.15.1.crate",
+      "sha256": "67b1b7a3b5fe4f1376887184045fcf45c69e92af734b7aaddc05fb777b6fbd03",
+      "size": 38116
+    },
+    {
+      "file": "syn-2.0.111.crate",
+      "source": "https://static.crates.io/crates/syn/syn-2.0.111.crate",
+      "sha256": "390cc9a294ab71bdb1aa2e99d13be9c753cd2d7bd6560c77118597410c4d2e87",
+      "size": 302117
+    },
+    {
+      "file": "target-lexicon-0.13.3.crate",
+      "source": "https://static.crates.io/crates/target-lexicon/target-lexicon-0.13.3.crate",
+      "sha256": "df7f62577c25e07834649fc3b39fafdc597c0a3527dc1c60129201ccfcbaa50c",
+      "size": 28498
+    },
+    {
+      "file": "triomphe-0.1.16.crate",
+      "source": "https://static.crates.io/crates/triomphe/triomphe-0.1.16.crate",
+      "sha256": "b40688ea6389c8171614b25491f71d4a27946e0c7ce2da1c6de27e25abf1a0ae",
+      "size": 37467
+    },
+    {
+      "file": "unicode-ident-1.0.22.crate",
+      "source": "https://static.crates.io/crates/unicode-ident/unicode-ident-1.0.22.crate",
+      "sha256": "9312f7c4f6ff9069b165498234ce8be658059c6728633667c526e27dc2cf1df5",
+      "size": 47919
     }
   ],
   "notices": [
@@ -1156,6 +1584,41 @@
       "file": "pglast-extracted-notices.json",
       "size": 1657,
       "sha256": "72e57e207b7c294084838ce03108fa07646c726a8a9236bbc3e71248c102ea03"
+    },
+    {
+      "file": "caio-threadpool-NOTICE.txt",
+      "sha256": "1c9ff35aab720968516c37124c87cae59abfd07456ff532837962b3423bc06eb",
+      "size": 1411
+    },
+    {
+      "file": "CFFI-Windows-libffi-LICENSE.txt",
+      "sha256": "40a537c7d74baeed3831304e92d1664ababd7ad8a3cf29f11a257c9e47145248",
+      "size": 1060
+    },
+    {
+      "file": "libffi-3.4.6-LICENSE.txt",
+      "sha256": "67894089811f93fca47a76f85e017da6f8582d4ba0905963c6e0f1ad6df7a195",
+      "size": 1132
+    },
+    {
+      "file": "OpenSSL-4.0.3-ACKNOWLEDGEMENTS.md",
+      "sha256": "58dee45791f007ced048114717f86672778fe75c551827c57e760861446ce3c3",
+      "size": 159
+    },
+    {
+      "file": "OpenSSL-4.0.3-AUTHORS.md",
+      "sha256": "b9f638dfc06b59c2d3b808186c3b30f713805a5db390f5b77b1703ac58acb83e",
+      "size": 1022
+    },
+    {
+      "file": "OpenSSL-4.0.3-LICENSE.txt",
+      "sha256": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a",
+      "size": 10175
+    },
+    {
+      "file": "Rust-native-NOTICES.txt",
+      "sha256": "a8917d95565b6da39a67cc3533a05975ebbf126e1e0baca4c2d4f137aa5dddd2",
+      "size": 286556
     }
   ],
   "vendored_sources": [

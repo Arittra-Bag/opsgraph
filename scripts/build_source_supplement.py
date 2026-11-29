@@ -27,6 +27,39 @@ MAX_SOURCES = 256
 MAX_NOTICES = 128
 CHUNK_SIZE = 128 * 1024
 REQUIRED_EXPLICIT_MAPPINGS = frozenset({"orjson", "pglast", "psycopg", "psycopg-binary"})
+V3_NATIVE_SOURCES = {
+    "caio": {"caio-0.12.10.tar.gz", "caio-0.12.10-github-source.tar.gz"},
+    "cffi": {
+        "cffi-2.1.1.tar.gz",
+        "cffi-2.1.1-github-source.tar.gz",
+        "libffi-3.4.6-tagged-source.tar.gz",
+    },
+    "cryptography": {
+        "cryptography-50.0.2.tar.gz",
+        "cryptography-50.0.2-github-source.tar.gz",
+        "openssl-4.0.3.tar.gz",
+        "pyca-infra-openssl-4.0.3-source.tar.gz",
+        "rust-src-1.98.1.tar.xz",
+    },
+    "rpds-py": {
+        "rpds_py-2026.9.1.tar.gz",
+        "rpds-py-2026.9.1-github-source.tar.gz",
+        "rust-src-1.98.1.tar.xz",
+        "rust-src-1.99.0.tar.xz",
+    },
+}
+V3_NATIVE_NOTICES = {
+    "caio": {"caio-threadpool-notice.txt"},
+    "cffi": {"cffi-windows-libffi-license.txt", "libffi-3.4.6-license.txt"},
+    "cryptography": {
+        "openssl-4.0.3-acknowledgements.md",
+        "openssl-4.0.3-authors.md",
+        "openssl-4.0.3-license.txt",
+        "rust-native-notices.txt",
+    },
+    "rpds-py": {"rust-native-notices.txt"},
+}
+V3_RUST_CRATE_COUNTS = {"cryptography": 32, "rpds-py": 18}
 SAFE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,199}")
 SHA256 = re.compile(r"[0-9a-f]{64}")
 LOCK_REQUIREMENT = re.compile(r"(?m)^([A-Za-z0-9_.-]+)==([^\s;\\]+)")
@@ -217,6 +250,10 @@ def _validate_manifest(
     locked_packages = _parse_lock(lock_data)
     if lock.get("package_count") != len(locked_packages):
         raise SupplementError("source manifest package count does not match requirements.lock")
+    supports_shared_sources = manifest["schema_version"] == 3
+    native_packages = V3_NATIVE_SOURCES.keys() & locked_packages.keys()
+    if native_packages and not supports_shared_sources:
+        raise SupplementError("native dependency source coverage requires schema version 3")
 
     history = manifest["historical_source_manifest"]
     if (
@@ -293,7 +330,8 @@ def _validate_manifest(
             named_packages[name] = source["version"]
 
     mappings = manifest["package_source_mappings"]
-    if not isinstance(mappings, dict) or set(mappings) != REQUIRED_EXPLICIT_MAPPINGS:
+    required_mappings = REQUIRED_EXPLICIT_MAPPINGS | native_packages
+    if not isinstance(mappings, dict) or set(mappings) != required_mappings:
         raise SupplementError("required explicit package-source mappings are missing")
     mapped_packages: set[str] = set()
     mapped_files: set[str] = set()
@@ -309,14 +347,28 @@ def _validate_manifest(
             or not mapping["files"]
         ):
             raise SupplementError(f"invalid explicit package-source mapping: {name}")
+        package_files: set[str] = set()
         for mapped_file in mapping["files"]:
             filename = _safe_filename(mapped_file, f"mapping {name}")
             identity = filename.casefold()
             if identity not in files:
                 raise SupplementError(f"mapping {name} references an unknown source: {filename}")
-            if identity in mapped_files:
+            if "name" in files[identity] or identity in vendored_files:
+                raise SupplementError(f"mapping {name} must cite an unnamed package source")
+            if identity in package_files:
+                raise SupplementError(f"mapping {name} cites a source more than once: {filename}")
+            if identity in mapped_files and not supports_shared_sources:
                 raise SupplementError(f"source is mapped more than once: {filename}")
-            mapped_files.add(identity)
+            package_files.add(identity)
+        if name in native_packages and not V3_NATIVE_SOURCES[name] <= package_files:
+            raise SupplementError(f"required native build sources are missing for {name}")
+        if (
+            name in V3_RUST_CRATE_COUNTS
+            and sum(filename.endswith(".crate") for filename in package_files)
+            != V3_RUST_CRATE_COUNTS[name]
+        ):
+            raise SupplementError(f"required Rust crate sources are incomplete for {name}")
+        mapped_files.update(package_files)
         mapped_packages.add(name)
     if named_packages.keys() & mapped_packages:
         raise SupplementError("a package has both named and explicit source mappings")
@@ -325,7 +377,7 @@ def _validate_manifest(
         extra = sorted((set(named_packages) | mapped_packages) - set(locked_packages))
         raise SupplementError(f"locked dependency source coverage mismatch: {missing or extra}")
     unnamed_files = {key for key, value in files.items() if "name" not in value}
-    if unnamed_files != mapped_files | vendored_files or mapped_files & vendored_files:
+    if unnamed_files != mapped_files | vendored_files:
         raise SupplementError("supporting source files are not covered by explicit mappings")
 
     notices = manifest["notices"]
@@ -348,6 +400,9 @@ def _validate_manifest(
         ):
             raise SupplementError(f"notice identity mismatch: {filename}")
         notice_payload.append((filename, data))
+    required_notices = set().union(*(V3_NATIVE_NOTICES[name] for name in native_packages))
+    if not required_notices <= notice_names:
+        raise SupplementError("required native dependency notices are missing")
     return [*sources, *vendored], notice_payload
 
 

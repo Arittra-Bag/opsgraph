@@ -5,6 +5,7 @@ import importlib.util
 import io
 import json
 import tarfile
+import tomllib
 import urllib.request
 from pathlib import Path
 
@@ -255,6 +256,45 @@ def test_manifest_requires_complete_locked_and_explicit_source_coverage(candidat
         build(candidate, tmp_path / "missing-mapping")
 
 
+def test_schema_three_archives_shared_sources_once(candidate, tmp_path):
+    _, manifest_path, lock, notices, manifest, payloads = candidate
+    manifest["schema_version"] = 3
+    manifest["vendored_sources"] = []
+    manifest["package_source_mappings"]["psycopg-binary"]["files"].append("psycopg.tar.gz")
+    manifest_path.write_text(json.dumps(manifest))
+    opener = Opener(payloads)
+    output = build(candidate, tmp_path / "shared", opener=opener)
+
+    assert len(opener.requests) == 4
+    with tarfile.open(output) as archive:
+        assert archive.getnames().count(f"{supplement.ARCHIVE_ROOT}/sources/psycopg.tar.gz") == 1
+
+    manifest["schema_version"] = 2
+    del manifest["vendored_sources"]
+    with pytest.raises(supplement.SupplementError, match="source is mapped more than once"):
+        supplement._validate_manifest(manifest, lock, notices)
+
+
+def test_schema_three_rejects_duplicate_citation_even_when_sharing_is_supported(candidate):
+    _, _, lock, notices, manifest, _ = candidate
+    manifest["schema_version"] = 3
+    manifest["vendored_sources"] = []
+    manifest["package_source_mappings"]["pglast"]["files"].append("PGLAST.tar.gz")
+
+    with pytest.raises(supplement.SupplementError, match="cites a source more than once"):
+        supplement._validate_manifest(manifest, lock, notices)
+
+
+def test_schema_three_cannot_use_a_vendored_source_as_a_package_source(candidate):
+    _, _, lock, notices, manifest, _ = candidate
+    manifest["schema_version"] = 3
+    source = manifest["sources"].pop()
+    manifest["vendored_sources"] = [{**source, "purpose": "not a Python package source"}]
+
+    with pytest.raises(supplement.SupplementError, match="must cite an unnamed package source"):
+        supplement._validate_manifest(manifest, lock, notices)
+
+
 def test_manifest_rejects_duplicate_names_and_global_bound(candidate, tmp_path, monkeypatch):
     manifest = candidate[4]
     duplicate = dict(manifest["sources"][0])
@@ -326,18 +366,74 @@ def test_historical_manifest_preserves_verified_source_identities():
     assert len(manifest["notices"]) == 21
 
 
-def test_current_release_manifest_covers_the_lock_and_local_swagger():
-    import tomllib
-
+@pytest.fixture
+def current_release():
     notices = REPO_ROOT / "docs" / "release" / "notices"
     project = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     version = project["project"]["version"]
     current, _ = supplement._load_manifest(notices / f"source-manifest-{version}.json", version)
-    sources, checked_notices = supplement._validate_manifest(
-        current,
-        REPO_ROOT / "requirements.lock",
-        notices,
-    )
+    return current, REPO_ROOT / "requirements.lock", notices, project
+
+
+def test_current_release_manifest_covers_the_lock_local_swagger_and_native_notices(current_release):
+    current, lock, notices, project = current_release
+    sources, checked_notices = supplement._validate_manifest(current, lock, notices)
     names = {item["file"] for item in sources}
     assert {"swagger-ui-dist-5.36.0.tgz", "swagger-ui-5.36.0-source.tar.gz"} <= names
-    assert len(checked_notices) == 21
+    assert len(names) == len(sources)
+    assert len({item["sha256"] for item in sources if item["file"].endswith(".crate")}) == 49
+    allowlist = project["tool"]["hatch"]["build"]["targets"]["sdist"]["force-include"]
+    for name, _ in checked_notices:
+        path = f"docs/release/notices/{name}"
+        assert allowlist[path] == path
+
+
+@pytest.mark.parametrize(
+    ("package", "source"),
+    [
+        ("cryptography", "openssl-4.0.3.tar.gz"),
+        ("cryptography", "pyca-infra-openssl-4.0.3-source.tar.gz"),
+        ("rpds-py", "rust-src-1.98.1.tar.xz"),
+        ("rpds-py", "rust-src-1.99.0.tar.xz"),
+        ("cffi", "libffi-3.4.6-tagged-source.tar.gz"),
+        ("cffi", "cffi-2.1.1-github-source.tar.gz"),
+        ("caio", "caio-0.12.10-github-source.tar.gz"),
+    ],
+)
+def test_current_release_rejects_missing_native_build_inputs(current_release, package, source):
+    current, lock, notices, _ = current_release
+    current["package_source_mappings"][package]["files"].remove(source)
+    with pytest.raises(supplement.SupplementError, match=f"native build sources.*{package}"):
+        supplement._validate_manifest(current, lock, notices)
+
+
+def test_current_release_rejects_incomplete_rust_coverage(current_release):
+    current, lock, notices, _ = current_release
+    current["package_source_mappings"]["rpds-py"]["files"].remove("heck-0.5.0.crate")
+    with pytest.raises(supplement.SupplementError, match="Rust crate sources.*rpds-py"):
+        supplement._validate_manifest(current, lock, notices)
+
+
+def test_current_release_cannot_downgrade_to_legacy_schema(current_release):
+    current, lock, notices, _ = current_release
+    current["schema_version"] = 2
+    del current["vendored_sources"]
+    with pytest.raises(supplement.SupplementError, match="requires schema version 3"):
+        supplement._validate_manifest(current, lock, notices)
+
+
+@pytest.mark.parametrize(
+    "filename",
+    [
+        "caio-threadpool-NOTICE.txt",
+        "CFFI-Windows-libffi-LICENSE.txt",
+        "libffi-3.4.6-LICENSE.txt",
+        "OpenSSL-4.0.3-LICENSE.txt",
+        "Rust-native-NOTICES.txt",
+    ],
+)
+def test_current_release_rejects_missing_native_notices(current_release, filename):
+    current, lock, notices, _ = current_release
+    current["notices"] = [row for row in current["notices"] if row["file"] != filename]
+    with pytest.raises(supplement.SupplementError, match="native dependency notices are missing"):
+        supplement._validate_manifest(current, lock, notices)
