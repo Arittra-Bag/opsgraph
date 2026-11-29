@@ -76,6 +76,7 @@ exclude = ["/PKG-INFO", "/docs"]
 "docs/release/notices/PostgreSQL-18.4-COPYRIGHT.txt" = "docs/release/notices/PostgreSQL-18.4-COPYRIGHT.txt"
 "docs/release/notices/beta-source-manifest.json" = "docs/release/notices/beta-source-manifest.json"
 "docs/release/notices/source-manifest-1.0.0.json" = "docs/release/notices/source-manifest-1.0.0.json"
+"docs/assets/opsgraph-investigation-workspace-1.0.png" = "docs/assets/opsgraph-investigation-workspace-1.0.png"
 "docs/assets/opsgraph-investigation-workspace-2.0.1.webp" = "docs/assets/opsgraph-investigation-workspace-2.0.1.webp"
 "docs/connector-contract.md" = "docs/connector-contract.md"
 "docs/installation.md" = "docs/installation.md"
