@@ -90,7 +90,8 @@ macOS/Linux (POSIX shell):
 
 ```bash
 python3 -m venv .venv
-.venv/bin/python -m pip install --require-hashes -r requirements.lock
+.venv/bin/python -m pip install --only-binary=:all: --require-hashes \
+  --find-links scripts/pglast-wheel-links.html -r requirements.lock
 .venv/bin/python -m pip install --no-deps .
 .venv/bin/opsgraph init
 .venv/bin/opsgraph doctor
@@ -101,7 +102,8 @@ Windows (PowerShell, no activation or execution-policy change required):
 
 ```powershell
 py -3.11 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --require-hashes -r requirements.lock
+.\.venv\Scripts\python.exe -m pip install --only-binary=:all: --require-hashes `
+  --find-links scripts/pglast-wheel-links.html -r requirements.lock
 .\.venv\Scripts\python.exe -m pip install --no-deps .
 .\.venv\Scripts\opsgraph.exe init
 .\.venv\Scripts\opsgraph.exe doctor
@@ -112,7 +114,8 @@ Doctor initially fails until the source is configured; this is expected. It
 reports only local configuration readiness and makes no database/model request.
 To install a built wheel, replace `pip install --no-deps .` with
 `pip install --no-deps /path/to/opsgraph-<version>-py3-none-any.whl`, using the
-matching `requirements.lock`. Build a wheel from the locked checkout with
+matching `requirements.lock` and `scripts/pglast-wheel-links.html`. Build a
+wheel from the locked checkout with
 `uv build --build-constraints requirements-build.lock --require-hashes`.
 `python scripts/wheel_smoke.py` installs that wheel and hashed runtime
 dependencies into a fresh temporary environment on any of the three OS families.
