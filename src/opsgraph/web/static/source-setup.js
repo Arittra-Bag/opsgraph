@@ -20,11 +20,19 @@
   function icon(profile) {
     return `<img class="provider-icon" src="/assets/static/provider-icons/${Object.hasOwn(brands, profile) ? brands[profile] : 'postgresql'}.svg" width="32" height="32" alt="" aria-hidden="true">`;
   }
+  function setConnectionOption(url, name, value) {
+    // libpq URI options use percent escapes. Form encoding would turn spaces
+    // into literal plus signs and rewrite other options in the pasted URI.
+    const options = url.search ? url.search.slice(1).split('&') : [];
+    const retained = options.filter(option => !new URLSearchParams(`?${option}`).has(name));
+    retained.push(`${name}=${encodeURIComponent(value)}`);
+    url.search = retained.join('&');
+  }
   function verifiedURI(value) {
     if (!/^postgres(?:ql)?:\/\//i.test(value)) return value;
     try {
       const url = new URL(value);
-      if (!['127.0.0.1', 'localhost', '[::1]', '::1'].includes(url.hostname)) url.searchParams.set('sslmode', 'verify-full');
+      if (!['127.0.0.1', 'localhost', '[::1]', '::1'].includes(url.hostname)) setConnectionOption(url, 'sslmode', 'verify-full');
       return url.href;
     } catch { return value; } // The shared backend validator provides a redacted error.
   }
@@ -156,7 +164,7 @@
         else if (this.$('sourceTlsCa').value.trim()) {
           // libpq keyword strings are also accepted by the backend; paths with spaces stay intact.
           if (/^postgres(?:ql)?:\/\//i.test(request.dsn)) {
-            const url = new URL(request.dsn); url.searchParams.set('sslrootcert', this.$('sourceTlsCa').value.trim()); request.dsn = url.href;
+            const url = new URL(request.dsn); setConnectionOption(url, 'sslrootcert', this.$('sourceTlsCa').value.trim()); request.dsn = url.href;
           } else throw new Error('Use a PostgreSQL URI with a CA path, or upload the PEM certificate.');
         }
         if (token !== this.token || !this.authenticated()) return;

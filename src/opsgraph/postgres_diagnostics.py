@@ -58,6 +58,16 @@ _DIAGNOSTICS = {
             ),
         ),
         ConnectionDiagnostic(
+            "unsupported_client_encoding",
+            "Unsupported PostgreSQL client encoding",
+            "OpsGraph cannot use a connection with SQL_ASCII client encoding.",
+            (
+                "Ask your database administrator to identify the source's text encoding.",
+                "Use a supported decoded client encoding, such as UTF8 for valid UTF-8 data.",
+                "Inspect the source again after correcting the connection.",
+            ),
+        ),
+        ConnectionDiagnostic(
             "tls_required",
             "Verified TLS required",
             "Remote PostgreSQL requires sslmode=verify-full.",
