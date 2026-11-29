@@ -20,7 +20,7 @@ LABEL org.opencontainers.image.title="OpsGraph" \
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 OPSGRAPH_STATE_PATH=/data/state.db
 WORKDIR /app
 RUN useradd --create-home --uid 10001 opsgraph
-COPY pyproject.toml README.md ./
+COPY pyproject.toml README.md LICENSE ./
 COPY requirements.lock ./
 COPY scripts/pglast-wheel-links.html ./scripts/
 COPY src ./src
