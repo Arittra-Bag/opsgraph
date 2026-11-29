@@ -12,14 +12,12 @@ then continue in the same conversation. Export a readable incident report when
 another engineer needs the evidence.
 
 [Get started](#get-started) · [First investigation](#first-investigation) ·
-[Stop and return](#stop-and-return) · [Setup guide](docs/quickstart.md) ·
+[Local MCP](#local-mcp-and-rest-api) · [Setup guide](docs/quickstart.md) ·
 [Security](SECURITY.md)
 
-[![OpsGraph investigation with three conversation turns and captured PostgreSQL evidence](docs/assets/opsgraph-investigation-workspace-1.0.png)](docs/assets/opsgraph-investigation-workspace-1.0.png)
+[![OpsGraph 2.0 dashboard showing a saved investigation, its finding, and captured evidence](docs/assets/opsgraph-investigation-workspace-2.0.1.webp)](docs/assets/opsgraph-investigation-workspace-2.0.1.webp)
 
-*Live-tested with Anthropic and synthetic Supabase payment data. An incident
-question, a conversation without a database query, and a follow-up using fresh
-evidence stay together. Click the image for the full page.*
+*Captured in OpsGraph 2.0.1 with synthetic data. Click the image for the full workspace.*
 
 ## Get started
 
@@ -69,6 +67,27 @@ Continue with follow-ups in the same investigation. Earlier results stay saved,
 and retries keep their own attempts. Product questions do not read your database.
 Use **Create report** to preview and download Markdown. Choose whether to include
 SQL and source records, and review the content before sharing.
+
+## Local MCP and REST API
+
+MCP is optional and disabled by default. To connect a client on the same computer:
+
+1. Stop OpsGraph, set `OPSGRAPH_MCP_ENABLED=true` in the private workspace
+   `.env`, then restart the same workspace.
+2. In **Settings → Local MCP integration**, copy the loopback URL. On the
+   default port it is `http://127.0.0.1:8000/mcp`.
+3. Configure **Streamable HTTP** and supply the workspace key privately in the
+   `X-OpsGraph-Key` header. List tools to verify the connection.
+
+The [MCP guide](docs/local-mcp.md) includes a runnable Python example and the
+tool catalog. For HTTP clients, the local [REST reference](docs/rest-api.md)
+is available at `/docs`, with the schema at `/openapi.json`.
+
+V2 also keeps source readiness history, supports
+[custom investigation playbooks](docs/investigation-workflows.md) within
+workspace policy, and provides [model-free export audits](docs/work-outcome-audits.md)
+with same-cohort rechecks. The [2.0.1 notes](docs/release/release-notes-2.0.1.md)
+cover the dashboard badge fix and upgrade path.
 
 ## Stop and return
 
@@ -127,6 +146,7 @@ No database writes, automatic fixes, team accounts or continuous monitoring.
 - **Docker:** runs the application container. Your database and model remain
   separate. [Container setup](docs/installation.md#containers).
 - **Offline bundles:** use an artifact matching its published version and platform.
+  [Release downloads](https://github.com/Arittra-Bag/opsgraph/releases/latest) ·
   [Bundle guide](docs/installation.md#guided-offline-bundle).
 
 <details>
@@ -145,8 +165,6 @@ uv run python scripts/wheel_smoke.py
 ```
 
 The wheel smoke test expects one wheel in `dist`. Frontend tests need Node.js.
-See the [local REST API](docs/rest-api.md) and [local MCP setup](docs/local-mcp.md)
-for developer integration.
 Read the [connector contract](docs/connector-contract.md) and
 [threat model](docs/threat-model.md) before changing execution or access controls.
 
