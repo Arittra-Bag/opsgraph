@@ -1046,6 +1046,39 @@ def test_adaptive_planner_uses_results_and_stops_at_total_budget(rounds):
     assert "Remaining query budget: 2" in requests[1]
 
 
+@pytest.mark.parametrize("mixed_response", [False, True])
+def test_planner_keeps_conversation_and_sql_separate(mixed_response):
+    events = []
+
+    class Provider(StubProvider):
+        def invoke_structured(self, request):
+            response = super().invoke_structured(request)
+            if request.response_schema.get("title") == "InvestigationPlan":
+                assert (
+                    "When returning queries, set both clarification and assistant_message to null."
+                    in (request.messages[0].content)
+                )
+                if mixed_response:
+                    response.output["assistant_message"] = "I can show the failed jobs."
+            return response
+
+    def run():
+        return run_connected(
+            question="Inspect the job records.",
+            provider=Provider(),
+            executor=StubExecutor(),
+            observe=lambda kind, data: events.append(kind),
+            **join_test_context(),
+        )
+
+    if mixed_response:
+        with pytest.raises(ModelOutputInvalidError, match="failed required structure"):
+            run()
+        assert "query_started" not in events
+    else:
+        assert len(run()["evidence"]) == 1
+
+
 def test_conversation_plan_never_invokes_executor_or_creates_evidence():
     class ConversationProvider(StubProvider):
         def invoke_structured(self, request):
