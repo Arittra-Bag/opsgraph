@@ -71,6 +71,7 @@ exclude = ["/PKG-INFO", "/docs"]
 "docs/production-readiness.md" = "docs/production-readiness.md"
 "docs/quickstart.md" = "docs/quickstart.md"
 "docs/release/build-and-dependencies.md" = "docs/release/build-and-dependencies.md"
+"docs/release/connector-qualification.md" = "docs/release/connector-qualification.md"
 "docs/release/distribution.md" = "docs/release/distribution.md"
 "docs/release/notices/GPL-3.0.txt" = "docs/release/notices/GPL-3.0.txt"
 "docs/release/notices/Kerberos-1.22.2-NOTICE.txt" = "docs/release/notices/Kerberos-1.22.2-NOTICE.txt"
