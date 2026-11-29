@@ -308,14 +308,10 @@ def test_reserved_or_existing_output_is_rejected(candidate, tmp_path):
     assert output.read_text() == "do not replace"
 
 
-def test_checked_in_manifest_covers_lock_and_preserves_verified_source_identities():
+def test_historical_manifest_preserves_verified_source_identities():
     notices = REPO_ROOT / "docs" / "release" / "notices"
     manifest, _ = supplement._load_manifest(notices / supplement.MANIFEST_NAME)
-    sources, checked_notices = supplement._validate_manifest(
-        manifest,
-        REPO_ROOT / "requirements.lock",
-        notices,
-    )
+    sources = manifest["sources"]
     historical = json.loads((notices / "beta-source-manifest.json").read_bytes())
 
     for current, previous in zip(sources[:74], historical["sources"], strict=True):
@@ -327,4 +323,21 @@ def test_checked_in_manifest_covers_lock_and_preserves_verified_source_identitie
             assert current == previous
     assert {item["name"] for item in sources[74:]} == {"prompt-toolkit", "wcwidth"}
     assert len(sources) == 76
+    assert len(manifest["notices"]) == 21
+
+
+def test_current_release_manifest_covers_the_lock_and_local_swagger():
+    import tomllib
+
+    notices = REPO_ROOT / "docs" / "release" / "notices"
+    project = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    version = project["project"]["version"]
+    current, _ = supplement._load_manifest(notices / f"source-manifest-{version}.json", version)
+    sources, checked_notices = supplement._validate_manifest(
+        current,
+        REPO_ROOT / "requirements.lock",
+        notices,
+    )
+    names = {item["file"] for item in sources}
+    assert {"swagger-ui-dist-5.36.0.tgz", "swagger-ui-5.36.0-source.tar.gz"} <= names
     assert len(checked_notices) == 21

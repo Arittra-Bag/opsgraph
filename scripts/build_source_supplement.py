@@ -181,9 +181,14 @@ def _load_manifest(path: Path, release_version: str = RELEASE) -> tuple[dict, by
         "sources",
         "notices",
     }
-    if not isinstance(manifest, dict) or set(manifest) != required:
+    if not isinstance(manifest, dict):
         raise SupplementError("source manifest has an unsupported shape")
-    if manifest["schema_version"] != 2 or manifest["release_version"] != release_version:
+    version = manifest.get("schema_version")
+    if version == 3:
+        required.add("vendored_sources")
+    if version not in (2, 3) or set(manifest) != required:
+        raise SupplementError("source manifest has an unsupported shape")
+    if manifest["release_version"] != release_version:
         raise SupplementError(f"source manifest does not describe OpsGraph {release_version}")
     if (
         not isinstance(manifest["recorded_on"], str)
@@ -234,11 +239,15 @@ def _validate_manifest(
     sources = manifest["sources"]
     if not isinstance(sources, list) or not 0 < len(sources) <= MAX_SOURCES:
         raise SupplementError("source manifest has an invalid source count")
+    vendored = manifest.get("vendored_sources", [])
+    if not isinstance(vendored, list) or len(sources) + len(vendored) > MAX_SOURCES:
+        raise SupplementError("source manifest has an invalid vendored source count")
     files: dict[str, dict] = {}
     source_urls: set[str] = set()
     named_packages: dict[str, str] = {}
     total_size = 0
-    for index, source in enumerate(sources):
+    vendored_files = set()
+    for index, source in enumerate([*sources, *vendored]):
         if not isinstance(source, dict):
             raise SupplementError(f"source {index} is not an object")
         unnamed_keys = {"file", "source", "sha256", "size"}
@@ -250,12 +259,17 @@ def _validate_manifest(
             frozenset(named_keys),
         }:
             raise SupplementError(f"source {index} has an unsupported shape")
+        is_vendored = index >= len(sources)
+        if is_vendored and source.keys() != documented_unnamed_keys:
+            raise SupplementError(f"vendored source {index} requires a stated purpose")
         if "purpose" in source and (
             not isinstance(source["purpose"], str) or not source["purpose"].strip()
         ):
             raise SupplementError(f"source {index} has an invalid purpose")
         filename = _safe_filename(source.get("file"), f"source {index}")
         identity = filename.casefold()
+        if is_vendored:
+            vendored_files.add(identity)
         if identity in files:
             raise SupplementError(f"duplicate source file name: {filename}")
         source_url = _safe_https_url(source.get("source"))
@@ -311,7 +325,7 @@ def _validate_manifest(
         extra = sorted((set(named_packages) | mapped_packages) - set(locked_packages))
         raise SupplementError(f"locked dependency source coverage mismatch: {missing or extra}")
     unnamed_files = {key for key, value in files.items() if "name" not in value}
-    if unnamed_files != mapped_files:
+    if unnamed_files != mapped_files | vendored_files or mapped_files & vendored_files:
         raise SupplementError("supporting source files are not covered by explicit mappings")
 
     notices = manifest["notices"]
@@ -334,7 +348,7 @@ def _validate_manifest(
         ):
             raise SupplementError(f"notice identity mismatch: {filename}")
         notice_payload.append((filename, data))
-    return sources, notice_payload
+    return [*sources, *vendored], notice_payload
 
 
 def _download(source: dict, destination: Path, opener) -> None:

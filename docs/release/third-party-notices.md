@@ -29,6 +29,16 @@ These inventories and source records identify the delivered artifact set; they
 are not legal or security certification. See [stable distribution](distribution.md)
 for the complete 1.0.0 artifact contract.
 
+## Local API reference and MCP
+
+The V2 [source manifest](notices/source-manifest-2.0.0.json) is bound to its
+runtime lock and covers the FastMCP and MCP SDK dependencies separately from the
+historical 1.0.0 package. The offline REST reference ships the exact JavaScript,
+CSS, Apache-2.0 license and notices from Swagger UI Dist 5.36.0 inside
+`opsgraph/api/_swagger`. The V2 source manifest includes both the matching
+Swagger UI upstream source and the original npm distribution. The [MCP ADR](../adr/0001-local-fastmcp.md)
+records the distribution integrity and version.
+
 ## Database hosting logos
 
 The source chooser bundles PostgreSQL, Supabase, AWS, Google Cloud, Azure and

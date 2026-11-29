@@ -145,6 +145,8 @@ uv run python scripts/wheel_smoke.py
 ```
 
 The wheel smoke test expects one wheel in `dist`. Frontend tests need Node.js.
+See the [local REST API](docs/rest-api.md) and [local MCP setup](docs/local-mcp.md)
+for developer integration.
 Read the [connector contract](docs/connector-contract.md) and
 [threat model](docs/threat-model.md) before changing execution or access controls.
 

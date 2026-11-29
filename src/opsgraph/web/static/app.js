@@ -107,6 +107,7 @@
   }
   function showView(name, focus = true) {
     workOutcomes?.viewChanged(name);
+    state.activeView = name;
     state.sourceWizard?.rememberView(name);
     $$('[data-view-panel]').forEach(panel => { panel.hidden = panel.dataset.viewPanel !== name; panel.classList.toggle('active', !panel.hidden); });
     $$('.nav-item').forEach(button => { const active = button.dataset.view === name; button.classList.toggle('active', active); active ? button.setAttribute('aria-current', 'page') : button.removeAttribute('aria-current'); });
@@ -121,6 +122,7 @@
     if (state.authenticated && name === 'audit') loadAudit().catch(showError);
     if (state.authenticated && name === 'policies') loadPolicy().catch(showError);
     if (state.authenticated && name === 'investigations') loadHistory().catch(showError);
+    if (state.authenticated && name === 'settings') void loadMcpIntegration();
     if (state.authenticated && name === 'work-outcomes') void workOutcomes?.refresh();
   }
   function openDrawer(id, trigger) {
@@ -665,6 +667,60 @@
     if (!current()) return;
     $('#auditDetails').textContent = json(audit);
   }
+  function renderMcpIntegration(status, url = '') {
+    $('#mcpStatus').textContent = status;
+    $('#mcpSetup').hidden = !url;
+    $('#mcpUrl').value = url;
+    $('#mcpCopyStatus').textContent = '';
+    $('#mcpClientExample').value = url ? `import asyncio
+import os
+import httpx
+from mcp import ClientSession
+from mcp.client.streamable_http import streamable_http_client
+
+async def main():
+    headers = {"X-OpsGraph-Key": os.environ["OPSGRAPH_API_KEY"]}
+    async with httpx.AsyncClient(headers=headers, trust_env=False) as http:
+        async with streamable_http_client(${JSON.stringify(url)}, http_client=http) as (read, write, _):
+            async with ClientSession(read, write) as client:
+                await client.initialize()
+                print([tool.name for tool in (await client.list_tools()).tools])
+
+asyncio.run(main())` : '';
+  }
+  async function loadMcpIntegration() {
+    const epoch = state.authEpoch;
+    const token = state.mcpToken = (state.mcpToken || 0) + 1;
+    const current = () => state.authenticated && epoch === state.authEpoch && token === state.mcpToken;
+    renderMcpIntegration('Checking local MCP status…');
+    try {
+      const config = await api('/api/integrations/mcp');
+      if (!current()) return;
+      if (config.enabled !== true) {
+        renderMcpIntegration('Disabled on this backend.');
+      } else if (!config.url) {
+        renderMcpIntegration('Enabled. Open the dashboard at its 127.0.0.1 address to copy the local endpoint.');
+      } else {
+        const url = new URL(config.url);
+        if (url.protocol !== 'http:' || url.origin !== location.origin || url.hostname !== '127.0.0.1' || url.href !== `${url.origin}/mcp`) {
+          throw new Error('Unexpected local MCP URL.');
+        }
+        renderMcpIntegration('Enabled · Streamable HTTP', url.href);
+      }
+    } catch (error) {
+      if (current()) renderMcpIntegration(error.status === 404 ? 'Unavailable on this backend.' : 'Could not check local MCP status. Reopen Settings to retry.');
+    }
+  }
+  async function copyMcpField(selector, copied) {
+    const field = $(selector);
+    const value = field.value;
+    const epoch = state.authEpoch;
+    if ($('#mcpSetup').hidden || !value) return;
+    let message = copied;
+    try { await navigator.clipboard.writeText(value); }
+    catch { message = 'Clipboard access failed. Select and copy the text above.'; }
+    if (epoch === state.authEpoch && state.activeView === 'settings' && field.value === value) $('#mcpCopyStatus').textContent = message;
+  }
   async function loadWorkspace() {
     const epoch = state.authEpoch;
     state.authenticated = true; notice('#globalError');
@@ -674,6 +730,7 @@
     const rejected = results.filter(item => item.status === 'rejected');
     if (rejected.some(item => item.reason.status === 401)) { state.authenticated = false; throw rejected.find(item => item.reason.status === 401).reason; }
     if (rejected.length) notice('#globalError', rejected.map(item => item.reason.message).join('\n'));
+    if (state.activeView === 'settings') void loadMcpIntegration();
     // Audit loading handles its own errors and must not delay V1 connection/history.
     void workOutcomes?.connect();
     if (epoch !== state.authEpoch) return;
@@ -728,6 +785,7 @@
     workOutcomes?.reset();
     state.authEpoch++; state.skillEditToken++; state.hostingToken++; state.hostingGuides = []; state.savedConnection = null; renderSavedConnection(); $('#tableChoices').replaceChildren(); $('#tableDiscovery').hidden = true; resetReport(); sourceDiagnostic(); renderHostingGuide(); stopStream(); sessionStorage.removeItem('opsgraph.workspaceKey'); sessionStorage.removeItem('opsgraph.selectedRun');
     state.authenticated = false; clearProviderVerification(); state.providerTestToken++; state.providerBusy = false; state.providerConfiguration = null; state.providerDirty = false; state.sourceDirty = false; state.sourceEditingId = null; $('#providerForm').reset(); $('#providerSaveStatus').textContent = 'Connect your workspace to configure a model.'; notice('#providerSaveError'); state.sources = []; state.skills = []; state.runs = []; state.conversations = []; state.conversation = null; state.run = null; state.runEvents = []; state.runEventsLoaded = false; state.policy = null; state.lastEvent = null; state.sourceSetupToken++; state.pending = null; state.savedSkill = null; $('#skillForm').reset(); $('#workflowBuilder').reset(); state.workflowBuildToken++; $('#workflowStatus').textContent = ''; $('#buildWorkflow').disabled = false; $('#skillStatus').textContent = ''; $('#publishSkill').disabled = true;
+    renderMcpIntegration('Connect your workspace to check integration status.');
     $('#workspaceKey').value = ''; $('#caseList').replaceChildren(); $('#findingGrid').replaceChildren(); $('#evidenceDetail').replaceChildren(); $('#activityLog').replaceChildren(); $('#runWorkspace').hidden = true; $('#onboarding').hidden = false;
     $('#investigationSource').innerHTML = '<option value="">Connect a source first</option>'; $('#investigationSkill').innerHTML = '<option value="">General read-only</option>';
     $('#investigationQuestion').value = ''; $('#sourceCatalog').textContent = 'Connect workspace to load sources.'; $('#skillCatalog').textContent = 'Connect workspace to load playbooks.';
@@ -1364,6 +1422,8 @@
   $('#confirmSourceReadiness').addEventListener('change', () => { $('#runSourceReadiness').disabled = !$('#confirmSourceReadiness').checked; });
   $('#runSourceReadiness').addEventListener('click', runSourceReadiness);
   $('#providerForm').addEventListener('submit', saveProviderConfiguration);
+  $('#copyMcpUrl').addEventListener('click', () => copyMcpField('#mcpUrl', 'Local MCP URL copied.'));
+  $('#copyMcpSetup').addEventListener('click', () => copyMcpField('#mcpClientExample', 'Client example copied.'));
   $('#providerForm').addEventListener('input', event => { if (event.target !== $('#modelProvider')) markProviderDirty(); });
   $('#modelProvider').addEventListener('change', () => {
     $('#modelApiKey').value = ''; $('#clearModelKey').checked = false; $('#modelExternalEgress').checked = false;
