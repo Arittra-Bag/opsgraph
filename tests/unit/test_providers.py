@@ -470,6 +470,45 @@ def test_operator_timeout_remains_bounded_for_slower_local_hardware():
     )
 
 
+@pytest.mark.parametrize(
+    ("endpoint", "model", "expected"),
+    [
+        (PROVIDER_DEFAULT_ENDPOINTS["openai"], "o1", "max_completion_tokens"),
+        (PROVIDER_DEFAULT_ENDPOINTS["openai"], "o3-mini-2025-01-31", "max_completion_tokens"),
+        (PROVIDER_DEFAULT_ENDPOINTS["openai"], "gpt-fixture", "max_tokens"),
+        ("http://127.0.0.1:11434/v1", "o3-fixture", "max_tokens"),
+    ],
+)
+def test_openai_o_series_sends_the_supported_bounded_token_field(endpoint, model, expected):
+    import httpx
+    import openai
+
+    calls = []
+
+    def respond(request):
+        body = json.loads(request.content)
+        calls.append(body)
+        return httpx.Response(200, json={"choices": [{"message": {"content": '{"answer":"ok"}'}}]})
+
+    config = ProviderConfig(
+        kind="openai_compatible",
+        model=model,
+        base_url=endpoint,
+        egress_enabled=True,
+        max_output_tokens=512,
+    )
+    with (
+        httpx.Client(transport=httpx.MockTransport(respond), trust_env=False) as http,
+        openai.OpenAI(base_url=endpoint, api_key="fixture", http_client=http) as client,
+    ):
+        provider = create_provider(config, client_factory=lambda _: client)
+        assert provider.invoke_structured(REQUEST).output == {"answer": "ok"}
+    assert len(calls) == 1
+    token_fields = {"max_tokens", "max_completion_tokens"}
+    assert calls[0].keys() & token_fields == {expected}
+    assert calls[0][expected] == 512
+
+
 @pytest.mark.parametrize("reported", ["actual-model-revision", None])
 def test_reported_model_identity_does_not_fall_back_to_configured_alias(reported):
     def create(**kwargs):
