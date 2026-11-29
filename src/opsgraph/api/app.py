@@ -4,10 +4,11 @@ import os
 import secrets
 import sqlite3
 import time
+from html import escape
 from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
@@ -370,9 +371,11 @@ def save_audited_source(*, records, expected=None, conflict_message="Source chan
         ) from None
 
 
-@app.get("/")
+@app.get("/", response_class=HTMLResponse)
 def index():
-    return FileResponse(WEB / "index.html")
+    badge = ".".join(__version__.split(".")[:2])
+    template = (WEB / "index.html").read_text(encoding="utf-8")
+    return template.replace("<!-- product-version-badge -->", f"<em>{escape(badge)}</em>", 1)
 
 
 @app.get("/api/postgres/hosting-guides")

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.1
+
+- The dashboard badge shows the installed major and minor version.
+
 ## 2.0.0
 
 - Optional [local MCP](docs/local-mcp.md) for approved sources, bounded
