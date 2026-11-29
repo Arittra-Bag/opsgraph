@@ -10,6 +10,24 @@ from opsgraph.postgres_diagnostics import classify_postgres_failure, connection_
     [
         ("password authentication failed secret-marker", None, "authentication_failed"),
         ("no pg_hba.conf entry secret-marker", None, "access_denied"),
+        (
+            'connection failed: FATAL:  permission denied for database "secret-marker"\n'
+            "DETAIL:  User does not have CONNECT privilege.",
+            None,
+            "access_denied",
+        ),
+        (
+            'connection to server at "secret-marker" failed: '
+            "FATAL:  connection requires a valid client certificate",
+            None,
+            "tls_client_certificate_required",
+        ),
+        (
+            'connection to server at "secret-marker" failed: '
+            "FATAL:  connection requires a valid client certificate",
+            "28000",
+            "tls_client_certificate_required",
+        ),
         ("certificate verify failed secret-marker", None, "tls_verification"),
         ("does not match host name secret-marker", None, "tls_verification"),
         ("root certificate file secret-marker", None, "tls_configuration"),
@@ -38,6 +56,19 @@ def test_failure_classification_retains_only_fixed_safe_content(message, state, 
 def test_unknown_diagnostic_code_never_echoes_input():
     assert connection_diagnostic("secret-marker").code == "connection_failed"
     assert classify_postgres_failure(RuntimeError("connection refused")) == "connection_failed"
+
+
+def test_missing_client_certificate_guidance_names_private_files():
+    diagnostic = connection_diagnostic("tls_client_certificate_required")
+    steps = " ".join(diagnostic.steps)
+    assert "sslcert" in steps
+    assert "sslkey" in steps
+    assert "verify-full" in steps
+
+
+def test_client_certificate_rejection_text_is_used_only_at_connection_time():
+    error = RuntimeError("FATAL:  connection requires a valid client certificate")
+    assert classify_postgres_failure(error) == "connection_failed"
 
 
 @pytest.mark.parametrize("code", ["schema_too_large", "scope_metadata_incomplete"])

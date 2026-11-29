@@ -156,6 +156,20 @@ def test_hosting_catalog_covers_all_routes_without_network(guidance_api, monkeyp
     )
 
 
+def test_digitalocean_catalog_explains_tls_for_both_editions(guidance_api):
+    _, client, _, headers = guidance_api
+    profiles = client.get("/api/postgres/hosting-guides", headers=headers).json()["profiles"]
+    guide = next(item for item in profiles if item["id"] == "digitalocean")
+    standard = next(step for step in guide["steps"] if "Standard Edition" in step)
+    advanced = next(step for step in guide["steps"] if "Advanced Edition" in step)
+    assert "download" in standard
+    assert "sslrootcert" in standard
+    assert "sslrootcert=system" in advanced
+    assert "libpq 16" in advanced
+    assert "leave the CA upload and path fields empty" in advanced
+    assert "sslmode=verify-full" in guide["tls"]
+
+
 def test_source_hosting_is_validated_and_retained_as_guidance(guidance_api):
     _, client, _, headers = guidance_api
     body = {

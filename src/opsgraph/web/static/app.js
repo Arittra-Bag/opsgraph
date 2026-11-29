@@ -19,9 +19,15 @@
     anthropic: { endpoint: '', fixed: true },
     custom_openai: { endpoint: '' },
   };
-  const state = { authenticated: false, sources: [], skills: [], runs: [], conversations: [], conversation: null, conversationToken: 0, run: null, runEvents: [], runEventsLoaded: false, policy: null, lastEvent: null, busy: false, modelTested: false, providerBusy: false, providerDirty: false, providerConfiguration: null, providerTestToken: 0, sourceDirty: false, sourceEditingId: null, stream: null, streamToken: 0, lastEventId: 0, pending: null, activeDrawer: null, returnFocus: null, savedSkill: null, skillEditToken: 0, authEpoch: 0, sourceSetupToken: 0, roleGuideToken: 0, hostingGuides: [], hostingDefault: 'self_hosted', hostingToken: 0, reportToken: 0, report: null, reportRunId: null };
+  const state = { authenticated: false, sources: [], skills: [], runs: [], conversations: [], conversation: null, conversationToken: 0, run: null, runEvents: [], runEventsLoaded: false, policy: null, lastEvent: null, busy: false, modelTested: false, providerBusy: false, providerDirty: false, providerConfiguration: null, workflowBuildToken: 0, providerTestToken: 0, sourceDirty: false, sourceEditingId: null, stream: null, streamToken: 0, lastEventId: 0, pending: null, activeDrawer: null, returnFocus: null, savedSkill: null, skillEditToken: 0, authEpoch: 0, navigationEpoch: 0, sourceSetupToken: 0, roleGuideToken: 0, hostingGuides: [], hostingDefault: 'self_hosted', hostingToken: 0, reportToken: 0, report: null, reportRunId: null };
   const key = () => { const value = sessionStorage.getItem('opsgraph.workspaceKey'); return validWorkspaceKey(value) ? value : ''; };
-  const workOutcomes = window.OpsGraphWorkOutcomes?.mount({ request: api, authenticated: () => state.authenticated, openRun, download });
+  state.sourceWizard = window.OpsGraphSourceSetup?.mount({
+    document, storage: sessionStorage, request: api, dirty: markSourceDirty,
+    guardFocus: control => guardAsyncFocus(control, $('#connectionSaveStatus')),
+    discovered: discoverConnectionTables, authenticated: () => state.authenticated,
+    source: () => state.sources.find(item => item.id === ($('#sourceSetup').dataset.sourceId || $('#sourceId').value)),
+  });
+  const workOutcomes = window.OpsGraphWorkOutcomes?.mount({ request: api, authenticated: () => state.authenticated, openRun, download, preserveFocus });
   // A launcher supplies only a short-lived single-use token, never the API key.
   const launchToken = new URLSearchParams(location.hash.slice(1)).get('connect');
   if (launchToken !== null) history.replaceState(null, '', location.pathname + location.search);
@@ -100,6 +106,9 @@
     return payload;
   }
   function showView(name, focus = true) {
+    workOutcomes?.viewChanged(name);
+    state.activeView = name;
+    state.sourceWizard?.rememberView(name);
     $$('[data-view-panel]').forEach(panel => { panel.hidden = panel.dataset.viewPanel !== name; panel.classList.toggle('active', !panel.hidden); });
     $$('.nav-item').forEach(button => { const active = button.dataset.view === name; button.classList.toggle('active', active); active ? button.setAttribute('aria-current', 'page') : button.removeAttribute('aria-current'); });
     if (focus) {
@@ -108,12 +117,18 @@
         : $(`[data-view-panel="${name}"] h1`);
       heading?.setAttribute('tabindex', '-1'); heading?.focus({ preventScroll: true });
     }
+    if (state.authenticated) refreshView(name);
+  }
+  function refreshView(name) {
     const epoch = state.authEpoch;
     const showError = error => { if (epoch === state.authEpoch) notice('#globalError', error.message); };
-    if (state.authenticated && name === 'audit') loadAudit().catch(showError);
-    if (state.authenticated && name === 'policies') loadPolicy().catch(showError);
-    if (state.authenticated && name === 'investigations') loadHistory().catch(showError);
-    if (state.authenticated && name === 'work-outcomes') void workOutcomes?.refresh();
+    switch (name) {
+      case 'audit': void loadAudit().catch(showError); break;
+      case 'policies': void loadPolicy().catch(showError); break;
+      case 'investigations': void loadHistory().catch(showError); break;
+      case 'settings': void loadMcpIntegration(); break;
+      case 'work-outcomes': void workOutcomes?.refresh(); break;
+    }
   }
   function openDrawer(id, trigger) {
     if (state.activeDrawer) closeDrawer(false);
@@ -167,6 +182,8 @@
     const modelReady = state.modelTested && !state.providerDirty;
     const conversationalQuestion = isConversationQuestion($('#investigationQuestion').value);
     $('#openCredential').textContent = state.authenticated ? 'Workspace connected' : 'Connect workspace';
+    if ($('#credentialConnected')) $('#credentialConnected').hidden = !state.authenticated;
+    if ($('#credentialForm')) $('#credentialForm').hidden = state.authenticated;
     $('#workspaceReadiness').textContent = state.authenticated ? 'Authenticated to this backend.' : 'Use the key created by your OpsGraph operator.';
     $('#sourceReadiness').textContent = ready.length ? `${ready.length} inspected PostgreSQL source${ready.length === 1 ? '' : 's'}.` : state.savedConnection ? 'Your database connection is saved. Choose its tables and check access.' : 'Configure and inspect an approved read-only source.';
     $('#modelReadiness').textContent = modelReady ? 'A recent model connection check passed on this backend.' : state.providerDirty ? 'Save and test the edited model configuration.' : state.providerConfiguration ? `${state.providerConfiguration.provider} / ${state.providerConfiguration.model} is saved. Run a real connection check.` : 'Run a current model connection check on this backend.';
@@ -266,6 +283,7 @@
       'Source inspection': `${source.status} · ${source.inspected_at ? stamp(source.inspected_at) : 'Time unavailable'}`,
       'Selected playbook table scope': preview ? preview.tables.join(', ') || 'None — execution is blocked' : 'Not available until playbook and policy are loaded',
       'Query bounds preview': preview?.max_rows != null && preview?.timeout_ms != null ? `${preview.max_rows} rows per query · ${preview.timeout_ms} ms per query` : 'Unavailable',
+      ...(skill?.workflow ? { 'Workflow query budget': `${skill.workflow.max_queries} total per attempt`, 'Follow-up query rounds': skill.workflow.follow_up_queries ? 'Allowed within the total budget' : 'Disabled' } : {}),
     }) + `<p class="helper">Configuration preview; the backend revalidates permissions and records effective bounds when execution starts. Column access follows database grants or restricted views. No business meaning or time filter is implied by selecting a table.</p>${preview?.blocked ? `<p class="notice error">${esc(preview.blocked)}</p>` : ''}`;
   }
   async function loadBootstrap() {
@@ -445,15 +463,16 @@
     const node = $('#hostingGuide');
     if (!guide) { node.textContent = state.authenticated ? 'Hosting guidance has not loaded. Retry below.' : 'Connect your workspace to load hosting guidance.'; return; }
     const list = items => '<ol>' + items.map(item => '<li>' + esc(item) + '</li>').join('') + '</ol>';
-    node.innerHTML = `<p class="eyebrow">CONNECTION GUIDE</p><h3>${esc(guide.name)}</h3><p>${esc(guide.summary)}</p><dl class="hosting-facts"><div><dt>Endpoint</dt><dd>${esc(guide.endpoint)}</dd></div><div><dt>Network</dt><dd>${esc(guide.network)}</dd></div><div><dt>TLS</dt><dd>${esc(guide.tls)}</dd></div></dl><h4>Connect safely</h4>${list(guide.steps)}<h4>Before investigating</h4>${list(guide.checks)}<p class="helper">${esc(guide.validation)}</p>`;
+    node.innerHTML = `${state.sourceWizard?.icon(guide.id) || ''}<details><summary>Connection steps and network requirements</summary><h3>${esc(guide.name)}</h3><p>${esc(guide.summary)}</p><dl class="hosting-facts"><div><dt>Endpoint</dt><dd>${esc(guide.endpoint)}</dd></div><div><dt>Network</dt><dd>${esc(guide.network)}</dd></div><div><dt>TLS</dt><dd>${esc(guide.tls)}</dd></div></dl><h4>Connect safely</h4>${list(guide.steps)}<h4>Before investigating</h4>${list(guide.checks)}<p class="helper">${esc(guide.validation)}</p></details>`;
     const url = new URL(guide.documentation);
     if (url.protocol === 'https:' && !url.username && !url.password) {
       const link = document.createElement('a'); link.href = url.href; link.textContent = 'Official connection documentation ↗'; link.target = '_blank'; link.rel = 'noopener noreferrer'; node.append(link);
     }
   }
   function renderSavedConnection() {
+    const pending = state.pendingConnections?.find(item => item.configured && !state.sources.some(source => source.secret_ref === item.secret_ref));
     if (state.authenticated && !(state.sources || []).length && state.savedConnection) $('#sourceCatalog').textContent = 'Connection saved. No tables approved yet.';
-    $('#savedConnection').hidden = !state.authenticated || !state.savedConnection || (state.sources || []).some(source => source.secret_ref === state.savedConnection.secret_ref);
+    $('#savedConnection').hidden = !state.authenticated || (!pending && (!state.savedConnection || (state.sources || []).some(source => source.secret_ref === state.savedConnection.secret_ref)));
   }
   async function loadHostingGuides() {
     const token = ++state.hostingToken; const epoch = state.authEpoch;
@@ -511,7 +530,8 @@
   }
   function renderReportDocument(markdown) {
     const documentNode = $('#reportDocument'); documentNode.replaceChildren();
-    let fence = null, code = null, codeLines = [], list = null;
+    let fence = null, code = null, codeLines = [], list = null, target = documentNode, metadata = false;
+    const technicalSections = new Set(['Recorded execution scope', 'Evidence ledger', 'Report selection']);
     for (const line of markdown.split('\n')) {
       if (fence) {
         if (line === fence) {
@@ -523,10 +543,24 @@
       if (opening) {
         fence = opening[1]; codeLines = []; list = null;
         const pre = document.createElement('pre'); code = document.createElement('code');
-        pre.append(code); documentNode.append(pre); continue;
+        pre.append(code); target.append(pre); continue;
       }
-      if (!line) { list = null; continue; }
-      list = appendReportProse(documentNode, line, list);
+      if (!line) { list = null; if (metadata) { target = documentNode; metadata = false; } continue; }
+      if (line.startsWith('- Investigation: ')) {
+        target = document.createElement('details'); target.className = 'report-technical';
+        const summary = document.createElement('summary'); summary.textContent = 'Saved attempt details';
+        target.append(summary); documentNode.append(target); metadata = true;
+      }
+      const section = line.match(/^## (.+)$/);
+      if (section) {
+        target = documentNode; list = null;
+        if (technicalSections.has(section[1])) {
+          target = document.createElement('details'); target.className = 'report-technical';
+          const summary = document.createElement('summary'); summary.textContent = section[1];
+          target.append(summary); documentNode.append(target); continue;
+        }
+      }
+      list = appendReportProse(target, line, list);
     }
   }
   function resetReport() {
@@ -561,7 +595,13 @@
     const epoch = state.authEpoch; const token = state.sourceCatalogToken = (state.sourceCatalogToken || 0) + 1;
     const current = () => epoch === state.authEpoch && token === state.sourceCatalogToken;
     let sources;
-    try { sources = await api('/api/sources'); }
+    try {
+      if (state.sourceWizard) {
+        const result = await Promise.all([api('/api/sources'), api('/api/postgres/connections')]);
+        sources = result[0];
+        if (current()) state.pendingConnections = result[1].connections || [];
+      } else sources = await api('/api/sources');
+    }
     catch (error) { if (current()) throw error; return; }
     if (!current()) return;
     state.sources = sources.filter(source => source.kind === 'postgresql');
@@ -575,7 +615,7 @@
       const preferred = ready.find(source => source.id === selected) || ready.find(sourceReadinessPassed) || (ready.length === 1 ? ready[0] : null);
       if (preferred) $('#investigationSource').value = preferred.id;
     }
-    $('#sourceCatalog').innerHTML = state.sources.map(source => `<article class="source-card"><p class="eyebrow">POSTGRESQL · ${esc(source.status)}</p><h2>${esc(source.name)}</h2><p>${esc(source.id)}</p><p>${esc((source.allowed_tables || []).join(', ') || 'No explicit table scope')}</p><p>${source.allow_external_egress ? 'External inference permitted by source' : 'Local inference only'}</p><p>${sourceReadinessPassed(source) ? `Readiness checked ${esc(stamp(source.readiness.checked_at))}` : 'Bounded readiness check required'}</p><button class="secondary" data-edit-source="${esc(source.id)}">Configure / inspect</button></article>`).join('') || '<p class="helper">No PostgreSQL sources configured. Add a source to begin.</p>';
+    $('#sourceCatalog').innerHTML = state.sources.map(source => `<article class="source-card${source.readiness?.status === 'failed' ? ' source-query-failed' : ''}">${state.sourceWizard?.icon(source.hosting_profile) || ''}<p class="eyebrow">POSTGRESQL · ${esc(state.sourceWizard?.label(source, sourceReadinessPassed(source)) || 'Review source')}</p><h2>${esc(source.name)}</h2><p>${esc((source.allowed_tables || []).join(', ') || 'Choose the permitted tables')}</p><p>${source.allow_external_egress ? 'May share bounded records with your external model' : 'Records stay on this backend'}</p><p>${sourceReadinessPassed(source) ? `Query check passed ${esc(stamp(source.readiness.checked_at))}` : source.readiness?.status === 'failed' ? `Last query check failed ${esc(stamp(source.readiness.checked_at))}` : 'Query check required'}</p><button class="secondary" data-edit-source="${esc(source.id)}">Configure / inspect</button></article>`).join('') || '<p class="helper">No PostgreSQL sources configured. Add a source to begin.</p>';
     renderSavedConnection();
     readiness();
   }
@@ -590,7 +630,7 @@
     const selected = state.run?.skill_id || $('#investigationSkill').value;
     $('#investigationSkill').innerHTML = '<option value="">General read-only</option>' + state.skills.filter(skill => skill.id !== 'generic-readonly').map(skill => `<option value="${esc(skill.id)}">${esc(skill.name)} · Playbook revision ${esc(skill.version)}</option>`).join('');
     if (selected) $('#investigationSkill').value = selected === 'generic-readonly' ? '' : selected;
-    $('#skillCatalog').innerHTML = state.skills.map(skill => `<article><p class="eyebrow">${esc(skill.id)}</p><h2>${esc(skill.name)}</h2><p>Playbook revision: ${esc(skill.version)}</p><p>${esc(skill.purpose)}</p><p>Required evidence: ${esc((skill.required_evidence || []).join(', ') || 'No specialist evidence types')}</p><p>Tools: ${esc((skill.tools || []).map(binding => binding.tool).join(', '))}</p><button class="secondary" data-view="sources">Configure source mappings</button></article>`).join('') || '<p>No published playbooks available.</p>';
+    $('#skillCatalog').innerHTML = state.skills.map(skill => `<article><p class="eyebrow">${esc(skill.id)}</p><h2>${esc(skill.name)}</h2><p>Playbook revision: ${esc(skill.version)}</p><p>${esc(skill.purpose)}</p><details><summary>Tools and required table mappings</summary><p>Required evidence: ${esc((skill.required_evidence || []).join(', ') || 'No specialist evidence types')}</p><p>Tools: ${esc((skill.tools || []).map(binding => binding.tool).join(', '))}</p></details>${skill.workflow ? `<p>Workflow: up to ${esc(skill.workflow.max_queries)} ${skill.workflow.max_queries === 1 ? 'query' : 'queries'} · ${skill.workflow.follow_up_queries ? 'follow-up queries allowed' : 'one planning round'} · up to ${esc(skill.workflow.max_findings)} findings</p>` : ''}<button class="secondary" data-view="sources">${skill.required_evidence?.length ? 'Configure required table mappings' : 'Review source scope'}</button></article>`).join('') || '<p>No published playbooks available.</p>';
     renderComposerScope();
   }
   async function loadHistory() {
@@ -621,7 +661,7 @@
     try { policy = await api('/api/policies/current'); }
     catch (error) { if (current()) throw error; return; }
     if (!current()) return;
-    state.policy = policy; $('#policyDetails').textContent = json(policy); renderComposerScope();
+    state.policy = policy; $('#policyDetails').textContent = json(policy); $('#policySummary').innerHTML = scopeMarkup(window.OpsGraphWorkflows.policyFields(policy)); renderComposerScope();
   }
   async function loadAudit() {
     const epoch = state.authEpoch; const token = state.auditToken = (state.auditToken || 0) + 1;
@@ -632,6 +672,61 @@
     if (!current()) return;
     $('#auditDetails').textContent = json(audit);
   }
+  function renderMcpIntegration(status, url = '') {
+    $('#mcpStatus').textContent = status;
+    $('#mcpSetup').hidden = !url;
+    $('#mcpUrl').value = url;
+    $('#mcpCopyStatus').textContent = '';
+    $('#mcpClientExample').value = url ? `import asyncio
+import os
+import httpx
+from mcp import ClientSession
+from mcp.client.streamable_http import streamable_http_client
+
+async def main():
+    headers = {"X-OpsGraph-Key": os.environ["OPSGRAPH_API_KEY"]}
+    async with httpx.AsyncClient(headers=headers, trust_env=False) as http:
+        async with streamable_http_client(${JSON.stringify(url)}, http_client=http) as (read, write, _):
+            async with ClientSession(read, write) as client:
+                await client.initialize()
+                print([tool.name for tool in (await client.list_tools()).tools])
+
+asyncio.run(main())` : '';
+  }
+  async function loadMcpIntegration() {
+    const epoch = state.authEpoch;
+    const token = state.mcpToken = (state.mcpToken || 0) + 1;
+    const current = () => state.authenticated && epoch === state.authEpoch && token === state.mcpToken;
+    renderMcpIntegration('Checking local MCP status…');
+    try {
+      const config = await api('/api/integrations/mcp');
+      if (!current()) return;
+      if (config.enabled !== true) {
+        renderMcpIntegration('Disabled on this backend.');
+      } else if (!config.url) {
+        renderMcpIntegration('Enabled. Open the dashboard at its 127.0.0.1 address to copy the local endpoint.');
+      } else {
+        const url = new URL(config.url);
+        if (url.protocol !== 'http:' || url.origin !== location.origin || url.hostname !== '127.0.0.1' || url.href !== `${url.origin}/mcp`) {
+          throw new Error('Unexpected local MCP URL.');
+        }
+        renderMcpIntegration('Enabled · Streamable HTTP', url.href);
+      }
+    } catch (error) {
+      if (current()) renderMcpIntegration(error.status === 404 ? 'Unavailable on this backend.' : 'Could not check local MCP status. Reopen Settings to retry.');
+    }
+  }
+  async function copyMcpField(selector, copied) {
+    const field = $(selector);
+    const value = field.value;
+    const epoch = state.authEpoch;
+    const token = state.mcpToken;
+    if ($('#mcpSetup').hidden || !value) return;
+    let message = copied;
+    try { await navigator.clipboard.writeText(value); }
+    catch { message = 'Clipboard access failed. Select and copy the text above.'; }
+    if (epoch === state.authEpoch && token === state.mcpToken && state.activeView === 'settings' && field.value === value) $('#mcpCopyStatus').textContent = message;
+  }
   async function loadWorkspace() {
     const epoch = state.authEpoch;
     state.authenticated = true; notice('#globalError');
@@ -641,15 +736,39 @@
     const rejected = results.filter(item => item.status === 'rejected');
     if (rejected.some(item => item.reason.status === 401)) { state.authenticated = false; throw rejected.find(item => item.reason.status === 401).reason; }
     if (rejected.length) notice('#globalError', rejected.map(item => item.reason.message).join('\n'));
+    if (state.activeView === 'settings') void loadMcpIntegration();
     // Audit loading handles its own errors and must not delay V1 connection/history.
     void workOutcomes?.connect();
     if (epoch !== state.authEpoch) return;
     readiness();
+    if (state.sourceWizard) {
+      state.metadataStream?.stop();
+      state.metadataStream = window.OpsGraphSourceSetup.watchWorkspace({
+        fetch, url: revision => apiPath(`/api/workspace/events?after=${revision}`), key,
+        authenticated: () => state.authenticated && state.authEpoch === epoch,
+        parser: window.OpsGraphEvents.createSSEParser,
+        changed: async () => {
+          try {
+            await loadSources();
+            if (epoch !== state.authEpoch) return;
+            if (!state.sourceDirty) state.sourceWizard.refreshSaved();
+            await state.sourceWizard.history();
+            const results = await api('/api/checks');
+            if (epoch !== state.authEpoch) return;
+            const list = $('#modelCheckHistory'); list.replaceChildren();
+            for (const row of results.history || []) { const item = document.createElement('li'); item.textContent = `${row.check} · ${row.status} · ${stamp(row.checked_at)}`; list.append(item); }
+            if (!results.history?.length) list.textContent = 'No model checks recorded yet.';
+          } catch { /* Metadata loss does not launch or retry any investigation. */ }
+        },
+      });
+    }
     if (state.savedConnection && !state.sources.length && $('#sourceSetup').hidden) sourceSetup();
   }
   async function connectWorkspace(event) {
     const restoreFocus = guardAsyncFocus($('#saveCredential'), $('#workspace'));
-    event.preventDefault(); const epoch = state.authEpoch; notice('#credentialError'); const entered = $('#workspaceKey').value.trim();
+    event.preventDefault(); const epoch = state.authEpoch; const navigationEpoch = state.navigationEpoch || 0;
+    const currentNavigation = () => (state.navigationEpoch || 0) === navigationEpoch;
+    notice('#credentialError'); const entered = $('#workspaceKey').value.trim();
     $('#saveCredential').disabled = true;
     try {
       if (!validWorkspaceKey(entered)) throw new Error('Workspace key must be a nonempty printable ASCII value.');
@@ -660,20 +779,23 @@
       });
       if (!response.ok) throw new Error(response.status === 401 ? 'Workspace key rejected. Use the key configured on this backend.' : `Could not connect (${response.status}). Check the backend and try again.`);
       if (epoch !== state.authEpoch) return;
-      sessionStorage.setItem('opsgraph.workspaceKey', entered); $('#workspaceKey').value = ''; await loadWorkspace(); closeDrawer();
+      sessionStorage.setItem('opsgraph.workspaceKey', entered); $('#workspaceKey').value = ''; await loadWorkspace(); if (epoch !== state.authEpoch) return; closeDrawer();
       const saved = sessionStorage.getItem('opsgraph.selectedRun');
-      if (saved) await openRun(saved);
+      if (saved && currentNavigation()) await openRun(saved, { restore: true, navigationGuard: currentNavigation });
     } catch (error) { notice('#credentialError', error.message); }
     finally { $('#saveCredential').disabled = false; readiness(); restoreFocus(); }
   }
   function clearWorkspace() {
+    state.metadataStream?.stop();
+    state.sourceWizard?.reset();
     workOutcomes?.reset();
     state.authEpoch++; state.skillEditToken++; state.hostingToken++; state.hostingGuides = []; state.savedConnection = null; renderSavedConnection(); $('#tableChoices').replaceChildren(); $('#tableDiscovery').hidden = true; resetReport(); sourceDiagnostic(); renderHostingGuide(); stopStream(); sessionStorage.removeItem('opsgraph.workspaceKey'); sessionStorage.removeItem('opsgraph.selectedRun');
-    state.authenticated = false; clearProviderVerification(); state.providerTestToken++; state.providerBusy = false; state.providerConfiguration = null; state.providerDirty = false; state.sourceDirty = false; state.sourceEditingId = null; $('#providerForm').reset(); $('#providerSaveStatus').textContent = 'Connect your workspace to configure a model.'; notice('#providerSaveError'); state.sources = []; state.skills = []; state.runs = []; state.conversations = []; state.conversation = null; state.run = null; state.runEvents = []; state.runEventsLoaded = false; state.policy = null; state.lastEvent = null; state.sourceSetupToken++; state.pending = null; state.savedSkill = null; $('#skillForm').reset(); $('#skillStatus').textContent = ''; $('#publishSkill').disabled = true;
+    state.authenticated = false; clearProviderVerification(); state.providerTestToken++; state.providerBusy = false; state.providerConfiguration = null; state.providerDirty = false; state.sourceDirty = false; state.sourceEditingId = null; $('#providerForm').reset(); $('#providerSaveStatus').textContent = 'Connect your workspace to configure a model.'; notice('#providerSaveError'); state.sources = []; state.skills = []; state.runs = []; state.conversations = []; state.conversation = null; state.run = null; state.runEvents = []; state.runEventsLoaded = false; state.policy = null; state.lastEvent = null; state.sourceSetupToken++; state.pending = null; state.savedSkill = null; $('#skillForm').reset(); $('#workflowBuilder').reset(); state.workflowBuildToken++; $('#workflowStatus').textContent = ''; $('#buildWorkflow').disabled = false; $('#skillStatus').textContent = ''; $('#publishSkill').disabled = true;
+    renderMcpIntegration('Connect your workspace to check integration status.');
     $('#workspaceKey').value = ''; $('#caseList').replaceChildren(); $('#findingGrid').replaceChildren(); $('#evidenceDetail').replaceChildren(); $('#activityLog').replaceChildren(); $('#runWorkspace').hidden = true; $('#onboarding').hidden = false;
     $('#investigationSource').innerHTML = '<option value="">Connect a source first</option>'; $('#investigationSkill').innerHTML = '<option value="">General read-only</option>';
     $('#investigationQuestion').value = ''; $('#sourceCatalog').textContent = 'Connect workspace to load sources.'; $('#skillCatalog').textContent = 'Connect workspace to load playbooks.';
-    $('#policyDetails').textContent = 'Connect workspace to load policy.'; $('#auditDetails').textContent = 'Connect workspace to load audit records.'; $('#providerConfig').textContent = 'Connect workspace to read configuration.';
+    $('#policySummary').textContent = 'Connect workspace to load policy.'; $('#policyDetails').textContent = 'Connect workspace to load policy.'; $('#auditDetails').textContent = 'Connect workspace to load audit records.'; $('#providerConfig').textContent = 'Connect workspace to read configuration.';
     $('#trustModel').textContent = 'Model unchecked';
     $('#trustModel').className = 'trust-signal checking';
     ['#previousTurn', '#caseTitle', '#runIdentity', '#runRelation', '#runSource', '#runCreated', '#runSkill', '#runState', '#conclusionTitle', '#limitations', '#evidenceLedger', '#streamState', '#runScope', '#runScopeSummary', '#currentOperation', '#captureStatus', '#inspectedTables'].forEach(id => $(id).replaceChildren());
@@ -683,12 +805,14 @@
   }
   async function discoverConnectionTables() {
     const token = state.sourceSetupToken; const epoch = state.authEpoch;
-    if (!state.savedConnection || $('#sourceSecretRef').value !== state.savedConnection.secret_ref) return;
+    const reference = $('#sourceSecretRef').value;
+    if (state.sourceWizard ? !reference : (!state.savedConnection || reference !== state.savedConnection.secret_ref)) return;
     $('#tableDiscovery').hidden = false; $('#retryTableDiscovery').disabled = true;
     $('#tableDiscoveryStatus').textContent = 'Finding readable tables. Only table names are fetched, no records or model calls.';
     $('#tableChoices').replaceChildren();
     try {
-      const result = await api('/api/postgres/discover-tables', { method: 'POST' });
+      const path = state.sourceWizard ? `/api/postgres/discover-tables?secret_ref=${encodeURIComponent(reference)}` : '/api/postgres/discover-tables';
+      const result = await api(path, { method: 'POST' });
       if (token !== state.sourceSetupToken || epoch !== state.authEpoch) return;
       const selected = new Set($('#sourceTables').value.split(',').map(value => value.trim()).filter(Boolean));
       for (const name of result.tables) {
@@ -742,12 +866,14 @@
     }
     $('#tableDiscovery').hidden = true; $('#tableChoices').replaceChildren();
     if (state.savedConnection && (!source || source.secret_ref === state.savedConnection.secret_ref)) void discoverConnectionTables();
+    state.sourceWizard?.start(source);
     $('#sourceSetupTitle').focus();
   }
   function markSourceDirty() {
+    state.sourceWizard?.invalidate();
     state.sourceDirty = true; updateSourceContinue(null);
     state.sourceEditingId = $('#sourceSetup').dataset.sourceId || null;
-    $('#sourceStatus').textContent = 'Unsaved source changes. Investigations using this source are paused until you save and inspect again.';
+    $('#sourceStatus').textContent = state.sourceEditingId ? 'Unsaved source changes. Investigations using this source are paused until you save and inspect again.' : 'Source settings are not saved yet.';
     readiness();
   }
   function roleGuideInputs() {
@@ -818,10 +944,10 @@
     const tables = (snapshot.tables || []).filter(table => allowed.has(`${table.schema_name}.${table.table_name}`));
     const warnings = snapshot.type_warnings || [];
     const limits = snapshot.metadata_limits || ['Relationships and join cardinality are not discovered.', 'Business meanings, units, status definitions and business time semantics are not configured.'];
-    $('#inspectedTables').innerHTML = `<h3>Inspected physical schema</h3>${scopeMarkup({ 'Inspection status': snapshot.status || 'Unavailable', 'Last inspected': snapshot.inspected_at ? stamp(snapshot.inspected_at) : 'Unavailable for this saved inspection', 'Schema fingerprint': snapshot.fingerprint || 'Unavailable' })}<p class="helper">Saved metadata from an actual inspection, not a continuous schema monitor. Uncheck a table to narrow scope, then save and inspect again. Newly discovered tables are never added automatically.</p>${snapshot.status === 'stale' ? '<p class="notice error">The database schema changed after inspection. Review these saved columns, then save and inspect again before investigating.</p>' : ''}<p class="helper">Every column visible to the database role in an allowed table can be queried. Restrict columns with database grants or an approved read-only view; these checkboxes restrict tables only.</p>${tables.map(table => {
+    $('#inspectedTables').innerHTML = `<h3>Saved table inspection</h3>${scopeMarkup({ 'Inspection status': snapshot.status || 'Unavailable', 'Last inspected': snapshot.inspected_at ? stamp(snapshot.inspected_at) : 'Unavailable for this saved inspection', 'Schema fingerprint': snapshot.fingerprint || 'Unavailable' })}<p class="helper">Saved metadata from an actual inspection, not a continuous schema monitor. Uncheck a table to narrow scope, then save and inspect again. Newly discovered tables are never added automatically.</p>${snapshot.status === 'stale' ? '<p class="notice error">The database schema changed after inspection. Review these saved columns, then save and inspect again before investigating.</p>' : ''}<p class="helper">Every column visible to the database role in an allowed table can be queried. Restrict columns with database grants or an approved read-only view; these checkboxes restrict tables only.</p>${tables.map(table => {
       const name = `${table.schema_name}.${table.table_name}`;
-      return `<section class="schema-table"><label class="checkbox-label"><input type="checkbox" data-inspected-table="${esc(name)}" checked><span>${esc(name)}</span></label><details open><summary>Physical columns (${(table.columns || []).length})</summary><div class="evidence-table-wrap" tabindex="0" role="region" aria-label="${esc(name)} columns, horizontally scrollable"><table class="evidence-table"><thead><tr><th scope="col">Column</th><th scope="col">PostgreSQL type</th><th scope="col">Nullable</th></tr></thead><tbody>${(table.columns || []).map(column => `<tr><td>${esc(column.name)}</td><td>${esc(column.data_type)}</td><td>${column.nullable === true ? 'Yes' : column.nullable === false ? 'No' : 'Unavailable'}</td></tr>`).join('')}</tbody></table></div></details></section>`;
-    }).join('') || '<p>No permitted tables were retained in this inspection.</p>'}${warnings.length ? `<div class="notice error"><b>Unsupported or limited result types</b><ul>${warnings.map(warning => `<li>${esc(warning.table)}.${esc(warning.column)} (${esc(warning.data_type)}): ${esc(warning.message)}</li>`).join('')}</ul></div>` : ''}<p class="helper">Physical names and data types do not establish business meaning. Include necessary definitions, units, status meanings, join keys and timezone/time-range rules in your question; ask for clarification when unsure.</p><ul class="helper">${limits.map(limit => `<li>${esc(limit)}</li>`).join('')}</ul>`;
+      return `<section class="schema-table"><label class="checkbox-label"><input type="checkbox" data-inspected-table="${esc(name)}" checked><span>${esc(name)}</span></label><details><summary>Columns (${(table.columns || []).length})</summary><div class="evidence-table-wrap" tabindex="0" role="region" aria-label="${esc(name)} columns, horizontally scrollable"><table class="evidence-table"><thead><tr><th scope="col">Column</th><th scope="col">PostgreSQL type</th><th scope="col">Nullable</th></tr></thead><tbody>${(table.columns || []).map(column => `<tr><td>${esc(column.name)}</td><td>${esc(column.data_type)}</td><td>${column.nullable === true ? 'Yes' : column.nullable === false ? 'No' : 'Unavailable'}</td></tr>`).join('')}</tbody></table></div></details></section>`;
+    }).join('') || '<p>No permitted tables were retained in this inspection.</p>'}${warnings.length ? `<div class="notice error"><b>Unsupported or limited result types</b><ul>${warnings.map(warning => `<li>${esc(warning.table)}.${esc(warning.column)} (${esc(warning.data_type)}): ${esc(warning.message)}</li>`).join('')}</ul></div>` : ''}<p class="helper">Physical names and data types do not establish business meaning. Include necessary definitions, units, status meanings, join keys and timezone/time-range rules in your question; ask for clarification when unsure.</p><details><summary>What this inspection can and cannot establish</summary><ul class="helper">${limits.map(limit => `<li>${esc(limit)}</li>`).join('')}</ul></details>`;
     $('#inspectedTables').hidden = false;
     $('#sourceReadinessTable').innerHTML = tables.map(table => {
       const name = `${table.schema_name}.${table.table_name}`;
@@ -860,6 +986,7 @@
       if (token !== state.sourceSetupToken) return;
       renderInspection(snapshot);
       $('#sourceStatus').textContent = `Inspection succeeded: ${(snapshot.tables || []).length} permitted table${(snapshot.tables || []).length === 1 ? '' : 's'}. Model readiness is checked separately.`;
+      state.sourceWizard?.inspected();
     } catch (error) { if (token !== state.sourceSetupToken) { return; }
       $('#sourceStatus').textContent = 'Source is not ready for a new investigation.'; sourceDiagnostic(error); notice('#sourceError', `${error.message}\nCheck the backend environment variable, read-only grants, and explicit table/mapping scope. Save and inspect again after correcting configuration.`); await loadSources().catch(() => {}); }
     finally { if (token === state.sourceSetupToken) { $('#sourceFields').disabled = false; $('#sourceHosting').disabled = false; $('#saveSource').disabled = false; restoreFocus(); } }
@@ -886,11 +1013,13 @@
       }
       updateSourceContinue(refreshed);
       $('#sourceReadinessStatus').textContent = `Passed ${stamp(result.checked_at)}. PostgreSQL executed the bounded query and no source value was returned or retained.`;
+      void state.sourceWizard?.history();
     } catch (error) {
       if (!current()) return;
       sourceDiagnostic(error);
       $('#sourceReadinessStatus').textContent = result ? 'Readiness response could not be confirmed.' : 'Readiness did not pass.';
       notice('#sourceError', `${error.message}\n${result ? 'Refresh current source state, then review and run the check again.' : 'Review the inspected scope, database role and secure connection, then explicitly run the check again.'}`);
+      if (state.sourceWizard) { await loadSources().catch(() => {}); void state.sourceWizard.history(); }
     } finally { if (current()) { $('#runSourceReadiness').disabled = !$('#confirmSourceReadiness').checked; restoreFocus(); } }
   }
 
@@ -916,6 +1045,7 @@
       'Recorded row bound': configuration.limits?.max_rows != null ? `${configuration.limits.max_rows} rows per query` : 'Unavailable',
       'Recorded query timeout': configuration.limits?.timeout_ms != null ? `${configuration.limits.timeout_ms} ms per query` : 'Unavailable',
       'Maximum queries': configuration.max_queries ?? 'Unavailable in this record',
+      ...(configuration.workflow ? { 'Workflow follow-up queries': configuration.workflow.follow_up_queries ? 'Allowed within the total budget' : 'Disabled', 'Workflow model finding limit': configuration.workflow.max_findings, 'Workflow model limitation limit': configuration.workflow.max_limitations } : {}),
       'Source configuration revision': configuration.source_revision || 'Unavailable',
       'Schema fingerprint': configuration.schema_fingerprint || 'Unavailable',
       'Schema inspected': configuration.schema_inspected_at ? stamp(configuration.schema_inspected_at) : 'Time unavailable in this record',
@@ -946,7 +1076,8 @@
     $('#findingGrid').innerHTML = (answer?.findings || []).map((finding, index) => {
       const classification = classes.has(finding.classification) ? finding.classification : 'unknown';
       const referenceCount = (finding.evidence_ids || []).length;
-      return `<article class="finding"><div class="finding-head"><span class="classification ${classification}">${esc(classification.toUpperCase())} · ${outcomeAudit ? 'APPLICATION CALCULATION' : 'MODEL ASSESSMENT'}</span><small>${referenceCount} ${referenceCount === 1 ? 'reference' : 'references'}</small></div><h3>${esc(outcomeAudit ? window.OpsGraphWorkOutcomes.readable(finding.claim) : finding.claim)}</h3><details class="classification-detail"${expandedClassifications.has(`classification:${run.id}:${index}`) ? ' open' : ''}><summary data-focus-key="classification:${esc(run.id)}:${index}">About this classification</summary><p class="helper">${outcomeAudit ? 'Calculated from saved database records using reviewed export rules. OpsGraph cannot verify the rules or the source’s data-completeness guarantee.' : `${esc(viewState.classificationExplanation(classification))} Review the captured rows; classification is not independently verified.`}</p></details>${referenceCount ? `<button class="citation-button" data-finding="${index}" data-focus-key="finding:${esc(run.id)}:${index}"><svg class="ui-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="/assets/static/icons.svg#file-search"></use></svg>Inspect referenced evidence</button>` : '<p>No referenced evidence. Treat this claim as unsupported.</p>'}</article>`;
+      const label = { supported: 'Recorded observation', possible: 'Possible explanation', unknown: 'Not established', contradictory: 'Conflicts with records' }[classification];
+      return `<article class="finding"><div class="finding-head"><span class="classification ${classification}">${esc(label)} · ${outcomeAudit ? 'APPLICATION CALCULATION' : 'MODEL ASSESSMENT'}</span><small>${referenceCount} ${referenceCount === 1 ? 'reference' : 'references'}</small></div><h3>${esc(outcomeAudit ? window.OpsGraphWorkOutcomes.readable(finding.claim) : finding.claim)}</h3><details class="classification-detail"${expandedClassifications.has(`classification:${run.id}:${index}`) ? ' open' : ''}><summary data-focus-key="classification:${esc(run.id)}:${index}">About this classification</summary><p class="helper">${outcomeAudit ? 'Calculated from saved database records using reviewed export rules. OpsGraph cannot verify the rules or the source’s data-completeness guarantee.' : `${esc(viewState.classificationExplanation(classification))} Review the captured rows; classification is not independently verified.`}</p></details>${referenceCount ? `<button class="citation-button" data-finding="${index}" data-focus-key="finding:${esc(run.id)}:${index}"><svg class="ui-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="/assets/static/icons.svg#file-search"></use></svg>Inspect referenced evidence</button>` : '<p>No referenced evidence. Treat this claim as unsupported.</p>'}</article>`;
     }).join('');
     $('#evidenceSection').hidden = !(run.evidence || []).length;
     $('#toggleEvidence').dataset.count = String((run.evidence || []).length);
@@ -1047,19 +1178,21 @@
     heading.focus({ preventScroll: true });
     ($('.operator-message') || heading).scrollIntoView({ block: 'start', behavior: 'instant' });
   }
-  async function openRun(id) {
+  async function openRun(id, { restore = false, navigationGuard = () => true } = {}) {
+    if (!navigationGuard()) return;
+    if (!restore) state.navigationEpoch = (state.navigationEpoch || 0) + 1;
     const selectionFocus = viewState.focusBookmark(document);
     if (state.activeDrawer?.id === 'reportDrawer') closeDrawer(false);
     stopStream(); const token = state.streamToken; notice('#composerError'); notice('#globalError');
     try {
       id = runId(id);
       const run = await api(`/api/runs/${encodeURIComponent(id)}`);
-      if (token !== state.streamToken) return;
+      if (token !== state.streamToken || !navigationGuard()) return;
       $('#activityLog').replaceChildren(); state.lastEventId = 0; state.lastEvent = null; state.runEvents = []; state.runEventsLoaded = false; $('#evidencePanel').hidden = true; $('#toggleEvidence').setAttribute('aria-expanded', 'false'); $('#investigationQuestion').value = ''; $('#composerScopeDetails').open = false; renderRun(run); showView('investigations', false); void streamRun(id, token);
-      try { await loadConversation(run, token); } catch (error) { if (token === state.streamToken) notice('#globalError', `Conversation history could not load: ${error.message}. Select this investigation again to retry. The selected turn remains available.`); }
-      if (token === state.streamToken && state.run?.id === id &&
+      try { await loadConversation(run, token); } catch (error) { if (token === state.streamToken && navigationGuard()) notice('#globalError', `Conversation history could not load: ${error.message}. Select this investigation again to retry. The selected turn remains available.`); }
+      if (token === state.streamToken && navigationGuard() && state.run?.id === id &&
           (document.activeElement === document.body || document.activeElement === viewState.focusTarget(selectionFocus, document))) positionSelectedTurn();
-    } catch (error) { notice('#globalError', error.message); }
+    } catch (error) { if (token === state.streamToken && navigationGuard()) notice('#globalError', error.message); }
   }
   function addEvent(event) {
     const item = document.createElement('li'); const time = document.createElement('time');
@@ -1156,6 +1289,7 @@
     }
   }
   function newInvestigation() {
+    state.navigationEpoch = (state.navigationEpoch || 0) + 1;
     if (state.activeDrawer?.id === 'reportDrawer') closeDrawer(false);
     stopStream(); state.conversation = null; state.run = null; state.runEvents = []; state.runEventsLoaded = false; state.lastEvent = null; state.pending = null; sessionStorage.removeItem('opsgraph.selectedRun'); $('#runWorkspace').hidden = true; $('#onboarding').hidden = false;
     $('#investigationQuestion').value = ''; $('#composerScopeDetails').open = true; notice('#composerError'); showView('investigations'); readiness(); renderHistory();
@@ -1211,10 +1345,36 @@
     } catch (error) { if (current()) { notice('#skillError', error.message); $('#publishSkill').disabled = false; } }
     finally { restoreFocus(epoch === state.authEpoch && token === state.skillEditToken); }
   }
+  function invalidateSkillDraft() {
+    state.skillEditToken++; state.savedSkill = null; $('#publishSkill').disabled = true;
+    $('#saveSkill').disabled = !state.authenticated;
+    $('#skillStatus').textContent = 'Workflow edited. Validate this version before publishing.';
+  }
+  async function buildWorkflow(event) {
+    event.preventDefault(); if (!state.authenticated) return;
+    const epoch = state.authEpoch; const token = ++state.workflowBuildToken;
+    const fields = () => ({ id: $('#workflowId').value, version: $('#workflowVersion').value,
+      name: $('#workflowName').value, purpose: $('#workflowPurpose').value,
+      max_queries: $('#workflowQueries').value, max_findings: $('#workflowFindings').value,
+      max_limitations: $('#workflowLimitations').value,
+      follow_up_queries: $('#workflowFollowup').checked, external_model: $('#workflowExternal').checked });
+    const original = fields(); const input = $('#skillJson').value; const edit = state.skillEditToken;
+    const current = () => epoch === state.authEpoch && token === state.workflowBuildToken && edit === state.skillEditToken && input === $('#skillJson').value && JSON.stringify(original) === JSON.stringify(fields());
+    const restoreFocus = guardAsyncFocus($('#buildWorkflow'), $('#workflowStatus'));
+    $('#buildWorkflow').disabled = true; $('#workflowStatus').textContent = 'Loading a policy-bounded starting definition…';
+    try {
+      const response = await api('/api/skills/authoring');
+      if (!current()) return;
+      $('#skillJson').value = JSON.stringify(window.OpsGraphWorkflows.definition(response.template, original), null, 2);
+      invalidateSkillDraft(); $('#workflowStatus').textContent = 'JSON generated. Review its tools and limits, then validate and save the draft below.';
+      $('#skillJson').focus();
+    } catch (error) { if (current()) $('#workflowStatus').textContent = error.message; }
+    finally { if (epoch === state.authEpoch && token === state.workflowBuildToken) $('#buildWorkflow').disabled = false; restoreFocus(false); }
+  }
   document.addEventListener('click', event => {
-    const view = event.target.closest('[data-view]'); if (view) showView(view.dataset.view);
+    const view = event.target.closest('[data-view]'); if (view) { state.navigationEpoch = (state.navigationEpoch || 0) + 1; showView(view.dataset.view); }
     const run = event.target.closest('[data-run-id]'); if (run) void openRun(run.dataset.runId);
-    const source = event.target.closest('[data-edit-source]'); if (source) sourceSetup(state.sources.find(item => item.id === source.dataset.editSource));
+    const source = event.target.closest('[data-edit-source]'); if (source) { state.navigationEpoch = (state.navigationEpoch || 0) + 1; sourceSetup(state.sources.find(item => item.id === source.dataset.editSource)); }
     const finding = event.target.closest('[data-finding]'); if (finding) showFinding(Number(finding.dataset.finding), finding);
     const evidence = event.target.closest('[data-evidence]'); if (evidence) {
       const returnTarget = state.activeDrawer ? state.returnFocus : evidence;
@@ -1234,11 +1394,21 @@
   $('.skip-link').addEventListener('click', event => { event.preventDefault(); showView('investigations', false); $('#workspace').focus(); });
   $('#drawerBackdrop').addEventListener('click', () => closeDrawer());
   ['#openCredential', '#setupCredential'].forEach(id => $(id).addEventListener('click', event => openDrawer('credentialDrawer', event.currentTarget)));
-  $('#credentialForm').addEventListener('submit', connectWorkspace); $('#clearCredential').addEventListener('click', clearWorkspace);
+  $('#credentialForm').addEventListener('submit', connectWorkspace); $('#clearCredential').addEventListener('click', () => { clearWorkspace(); openDrawer('credentialDrawer', $('#openCredential')); });
   $('#retryTableDiscovery').addEventListener('click', discoverConnectionTables);
-  $('#finishSavedConnection').addEventListener('click', () => sourceSetup());
-  $('#newInvestigation').addEventListener('click', newInvestigation); $('#addSource').addEventListener('click', () => sourceSetup());
-  $('#setupReadiness').addEventListener('click', () => sourceSetup(sourceForReadinessSetup()));
+  $('#finishSavedConnection').addEventListener('click', () => {
+    state.navigationEpoch = (state.navigationEpoch || 0) + 1;
+    const pending = state.pendingConnections?.find(item => item.configured && !state.sources.some(source => source.secret_ref === item.secret_ref));
+    sourceSetup(); if (pending) void state.sourceWizard?.resumeConnection(pending.secret_ref);
+  });
+  $('#newInvestigation').addEventListener('click', newInvestigation); $('#addSource').addEventListener('click', () => { state.navigationEpoch = (state.navigationEpoch || 0) + 1; sourceSetup(); });
+  $('#closeSourceSetup')?.addEventListener('click', () => {
+    state.navigationEpoch = (state.navigationEpoch || 0) + 1;
+    state.sourceSetupToken++; state.sourceDirty = false; state.sourceEditingId = null;
+    state.sourceWizard?.reset(); state.sourceWizard?.rememberView('sources');
+    $('#sourceSetup').hidden = true; readiness(); $('#sourcesTitle').focus();
+  });
+  $('#setupReadiness').addEventListener('click', () => { state.navigationEpoch = (state.navigationEpoch || 0) + 1; sourceSetup(sourceForReadinessSetup()); });
   $('#sourceHosting').addEventListener('change', () => { renderHostingGuide(); markSourceDirty(); });
   $('#retryHostingGuides').addEventListener('click', loadHostingGuides);
   $('#sourceForm').addEventListener('invalid', event => { const details = event.target.closest('details'); if (details) details.open = true; }, true);
@@ -1258,6 +1428,8 @@
   $('#confirmSourceReadiness').addEventListener('change', () => { $('#runSourceReadiness').disabled = !$('#confirmSourceReadiness').checked; });
   $('#runSourceReadiness').addEventListener('click', runSourceReadiness);
   $('#providerForm').addEventListener('submit', saveProviderConfiguration);
+  $('#copyMcpUrl').addEventListener('click', () => copyMcpField('#mcpUrl', 'Local MCP URL copied.'));
+  $('#copyMcpSetup').addEventListener('click', () => copyMcpField('#mcpClientExample', 'Client example copied.'));
   $('#providerForm').addEventListener('input', event => { if (event.target !== $('#modelProvider')) markProviderDirty(); });
   $('#modelProvider').addEventListener('change', () => {
     $('#modelApiKey').value = ''; $('#clearModelKey').checked = false; $('#modelExternalEgress').checked = false;
@@ -1270,8 +1442,8 @@
   $('#testProvider').addEventListener('click', testProvider); $('#cancelRun').addEventListener('click', cancelRun); $('#retryRun').addEventListener('click', retryRun);
   $('#caseSearch').addEventListener('input', renderHistory);
   $('#investigationQuestion').addEventListener('input', readiness);
-  $('#skillForm').addEventListener('submit', saveSkill); $('#publishSkill').addEventListener('click', publishSkill);
-  $('#skillJson').addEventListener('input', () => { state.skillEditToken++; state.savedSkill = null; $('#publishSkill').disabled = true; $('#saveSkill').disabled = !state.authenticated; $('#skillStatus').textContent = 'Playbook edited. Validate this version before publishing.'; });
+  $('#workflowBuilder').addEventListener('submit', buildWorkflow); $('#skillForm').addEventListener('submit', saveSkill); $('#publishSkill').addEventListener('click', publishSkill);
+  $('#skillJson').addEventListener('input', invalidateSkillDraft);
   ['#roleGuideName', '#roleGuideDatabase', '#sourceTables'].forEach(id => $(id).addEventListener('input', invalidateRoleGuide));
   $('#inspectedTables').addEventListener('change', () => { $('#sourceTables').value = $$('[data-inspected-table]:checked').map(input => input.dataset.inspectedTable).join(', '); invalidateRoleGuide(); markSourceDirty(); });
   function setHistoryHidden(hidden) {
@@ -1306,9 +1478,12 @@
   });
   $('#exportEvidence').addEventListener('click', async () => { if (!state.run) return; try { download(`${state.run.id}.json`, await api(`/api/runs/${encodeURIComponent(state.run.id)}/export`)); } catch (error) { notice('#runError', error.message); } });
   $('#exportAudit').addEventListener('click', async () => { try { download('opsgraph-audit.json', await api('/api/audit')); } catch (error) { notice('#globalError', error.message); } });
-  window.addEventListener('beforeunload', stopStream);
+  window.addEventListener('beforeunload', () => { stopStream(); state.metadataStream?.stop(); });
   async function startWorkspace() {
     const epoch = state.authEpoch;
+    const navigation = state.sourceWizard?.session();
+    const navigationEpoch = state.navigationEpoch || 0;
+    const currentNavigation = () => (state.navigationEpoch || 0) === navigationEpoch;
     if (launchToken !== null) {
       try {
         const response = await fetch(apiPath('/api/launcher/session'), {
@@ -1326,7 +1501,15 @@
     }
     if (epoch !== state.authEpoch) return;
     if (key()) {
-      try { await loadWorkspace(); if (epoch !== state.authEpoch) return; const selected = sessionStorage.getItem('opsgraph.selectedRun'); if (selected) await openRun(selected); }
+      try {
+        await loadWorkspace(); if (epoch !== state.authEpoch) return;
+        const selected = sessionStorage.getItem('opsgraph.selectedRun'); if (selected && currentNavigation()) await openRun(selected, { restore: true, navigationGuard: currentNavigation });
+        if (navigation && epoch === state.authEpoch && currentNavigation()) {
+          showView(navigation.view, false);
+          const source = state.sources.find(item => item.id === navigation.sourceId);
+          if (navigation.view === 'sources' && source) sourceSetup(source);
+        }
+      }
       catch (error) { if (epoch !== state.authEpoch) return; notice('#globalError', error.message); readiness(); }
     }
   }

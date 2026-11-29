@@ -1,16 +1,21 @@
+import asyncio
+import json
 import os
+import secrets
 import sqlite3
 import time
 from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from opsgraph import __version__
 from opsgraph.api.dependencies import require_principal, require_workspace
+from opsgraph.api.loopback import MCP_PATH, MCPIntegrationStatus, loopback_origin
 from opsgraph.api.postgres_errors import PostgresHTTPError, postgres_error_response
+from opsgraph.api.reference import ApiError, install_rest_reference
 from opsgraph.audit import AuditChain, AuditIntegrityError, SQLiteAuditChain
 from opsgraph.brokers import (
     ConnectorUnavailable,
@@ -31,13 +36,173 @@ from opsgraph.postgres_hosting import HOSTING_GUIDES, PostgresHosting
 from opsgraph.readiness import source_readiness_basis
 from opsgraph.runtime import get_runtime
 from opsgraph.schema_service import SchemaParseError, SchemaSnapshot
+from opsgraph.setup import SetupError, write_private_config
 from opsgraph.skills import SkillDefinition, SkillValidationError
+from opsgraph.source_connections import (
+    ConnectionRequest,
+    approved_references,
+    connection_directory,
+    connection_path,
+    connection_revision,
+    credential_fingerprint,
+    portable_connection,
+    prepare_connection,
+    public_connections,
+    resolve_connection,
+)
 
 runtime = get_runtime()
 WEB = runtime.settings.web_root
 
-app = FastAPI(title="OpsGraph", version=__version__)
+app = FastAPI(
+    title="OpsGraph REST API",
+    version=__version__,
+    description=(
+        "Private single-operator workspace API. Protected operations require "
+        "`X-OpsGraph-Key`. Use the interactive reference on loopback. "
+        "The optional MCP interface publishes its own separate tool catalog."
+    ),
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
+)
 app.add_exception_handler(PostgresHTTPError, postgres_error_response)
+install_rest_reference(app)
+
+
+@app.exception_handler(SetupError)
+def private_configuration_error(_request: Request, _error: SetupError):
+    return JSONResponse(
+        status_code=503,
+        content={"detail": "Private source configuration needs attention. Save it again."},
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@app.get("/api/postgres/connections")
+def source_connections(_: Annotated[str, Depends(require_workspace)]):
+    return {"connections": public_connections(runtime)}
+
+
+@app.put("/api/postgres/connections")
+async def save_source_connection(
+    request: Request, principal: Annotated[Principal, Depends(require_principal)]
+):
+    """Save private connection details without connecting or returning credentials."""
+    if request.url.scheme != "https" and not (
+        request.url.hostname in {"127.0.0.1", "::1", "localhost"}
+        and request.client is not None
+        and request.client.host in {"127.0.0.1", "::1"}
+    ):
+        raise HTTPException(
+            403, "Private connection setup requires HTTPS or a loopback connection."
+        )
+    if request.headers.get("origin") != str(request.base_url).rstrip("/") or (
+        request.headers.get("sec-fetch-site") not in (None, "same-origin")
+    ):
+        raise HTTPException(403, "Save source connections from this application's origin.")
+    authorize(principal, "core.source.manage", "source-connection")
+    raw = await request.body()
+    if len(raw) > 100_000:
+        raise HTTPException(413, "Connection configuration is too large.")
+    try:
+        body = ConnectionRequest.model_validate_json(raw)
+    except ValidationError:
+        raise HTTPException(
+            422, "Invalid source configuration. Check the connection and CA."
+        ) from None
+    reference = body.secret_ref or f"OPSGRAPH_GUI_{secrets.token_hex(12).upper()}_DSN"
+    if body.secret_ref and reference not in approved_references(runtime):
+        raise HTTPException(422, "This connection reference is not approved by the deployment.")
+    if body.secret_ref and (
+        reference in runtime.settings.allowed_postgres_secret_refs
+        or reference == runtime.settings.postgres_secret_ref
+    ):
+        raise HTTPException(
+            422,
+            "Environment connections are operator-managed. Save a new private connection instead.",
+        )
+    with runtime.provider_lock:
+        with sqlite3.connect(runtime.settings.state_path) as db:
+            runs_exist = db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='runs'"
+            ).fetchone()
+            if (
+                runs_exist
+                and db.execute(
+                    "SELECT 1 FROM runs WHERE workspace_id=? AND status IN "
+                    "('queued','running','cancelling') LIMIT 1",
+                    (principal.workspace_id,),
+                ).fetchone()
+            ):
+                raise HTTPException(
+                    409, "Finish or cancel active investigations before changing connections."
+                )
+        try:
+            path = connection_path(runtime.settings, reference)
+            pending = path.with_suffix(".pending.env")
+            dsn = prepare_connection(
+                body.dsn.get_secret_value(),
+                ca_pem=body.ca_pem,
+                directory=connection_directory(runtime.settings) / "certificates",
+            )
+            dsn = portable_connection(dsn, supplied_ca=bool(body.ca_pem))
+            revision, binding_key = secrets.token_hex(16), secrets.token_hex(32)
+            write_private_config(
+                pending,
+                {
+                    "DSN": dsn,
+                    "REVISION": revision,
+                    "BINDING_KEY": binding_key,
+                    "HOSTING_PROFILE": body.hosting_profile,
+                },
+            )
+            records = []
+            for record in runtime.store.list(workspace_id=principal.workspace_id):
+                if (
+                    record.value.get("record_type") == "source"
+                    and record.value.get("secret_ref") == reference
+                ):
+                    records.append(
+                        WorkspaceRecord(
+                            principal.workspace_id,
+                            record.record_id,
+                            {
+                                **record.value,
+                                "status": "configured",
+                                "connection_revision": revision,
+                                "readiness": {
+                                    "status": "pending",
+                                    "reason": "Connection changed. Inspect and review again.",
+                                },
+                            },
+                        )
+                    )
+            try:
+                save_audited_source(
+                    records=tuple(records),
+                    workspace_id=principal.workspace_id,
+                    actor=principal.subject,
+                    action="core.source.manage",
+                    resource=reference,
+                    outcome="allowed",
+                    details={
+                        "reason": "connection_saved",
+                        "revision": revision,
+                        "connection_fingerprint": credential_fingerprint(dsn, binding_key),
+                    },
+                )
+                os.replace(pending, path)
+            finally:
+                pending.unlink(missing_ok=True)
+        except SetupError as error:
+            detail = str(error).replace(" Type ? for connection instructions.", "")
+            raise HTTPException(422, detail) from None
+        except (OSError, ValueError):
+            raise HTTPException(
+                503, "Connection could not be saved in private backend storage."
+            ) from None
+    return {"secret_ref": reference, "revision": revision, "configured": True}
 
 
 @app.middleware("http")
@@ -45,7 +210,7 @@ async def prevent_api_response_caching(request: Request, call_next):
     """Keep workspace data out of browser and intermediary response caches."""
 
     response = await call_next(request)
-    if request.url.path.startswith("/api/"):
+    if request.url.path.startswith("/api/") or request.url.path in {MCP_PATH, f"{MCP_PATH}/"}:
         response.headers["Cache-Control"] = "no-store"
         response.headers["Pragma"] = "no-cache"
     return response
@@ -229,13 +394,16 @@ def postgres_hosting_guides(principal: Annotated[Principal, Depends(require_prin
 
 
 @app.post("/api/postgres/discover-tables")
-def discover_connection_tables(principal: Annotated[Principal, Depends(require_principal)]):
+def discover_connection_tables(
+    principal: Annotated[Principal, Depends(require_principal)],
+    secret_ref: str | None = None,
+):
     scope = authorize(principal, "core.schema.inspect", "configured-connection")
     settings = runtime.settings
-    reference = settings.postgres_secret_ref
-    if not reference or reference not in settings.allowed_postgres_secret_refs:
+    reference = secret_ref or settings.postgres_secret_ref
+    if not reference or reference not in approved_references(runtime):
         raise PostgresHTTPError("credential_missing", status_code=409)
-    dsn = os.getenv(reference)
+    dsn = resolve_connection(runtime, reference)
     if not dsn:
         raise PostgresHTTPError("credential_missing", status_code=409)
     schemas = tuple(set(settings.postgres_allowed_schemas).intersection(scope.allowed_schemas))
@@ -465,11 +633,103 @@ def bootstrap():
     }
 
 
+@app.get(
+    "/api/integrations/mcp",
+    operation_id="get_local_mcp_integration",
+    responses={401: {"model": ApiError, "description": "Missing or invalid workspace key"}},
+)
+def local_mcp_integration(
+    request: Request, _: Annotated[str, Depends(require_workspace)]
+) -> MCPIntegrationStatus:
+    """Return the canonical local endpoint when this backend has MCP enabled."""
+    origin = loopback_origin(request)
+    url = f"{origin}{MCP_PATH}" if runtime.settings.mcp_enabled and origin else None
+    return MCPIntegrationStatus(enabled=runtime.settings.mcp_enabled, url=url)
+
+
 @app.get("/api/sources")
 def sources(workspace_id: Annotated[str, Depends(require_workspace)]):
     saved = [record.value for record in runtime.store.list(workspace_id=workspace_id)]
     connected = [value for value in saved if value.get("record_type") == "source"]
     return connected
+
+
+@app.get("/api/checks")
+def check_history(
+    principal: Annotated[Principal, Depends(require_principal)], source_id: str | None = None
+):
+    """Recorded results remain visible; history never refreshes readiness by itself."""
+    resources = {"current-provider"}
+    if source_id:
+        authorize(principal, "core.schema.inspect", source_id)
+        try:
+            source = runtime.store.get(
+                workspace_id=principal.workspace_id, record_id=f"source:{source_id}"
+            ).value
+        except KeyError:
+            raise HTTPException(404, "Source not found.") from None
+        resources = {source_id, source["secret_ref"]}
+    runtime.audit.require_valid()
+    labels = {
+        "core.source.manage": "Connection saved",
+        "core.schema.inspect": "Table inspection",
+        "core.source.readiness": "Database readiness",
+        "core.provider.test": "Model connection",
+    }
+    rows = []
+    for entry in reversed(runtime.audit.entries):
+        if (
+            entry.workspace_id != principal.workspace_id
+            or entry.resource not in resources
+            or entry.action not in labels
+            or (
+                entry.action == "core.source.manage"
+                and entry.details.get("reason") != "connection_saved"
+            )
+        ):
+            continue
+        rows.append(
+            {
+                "sequence": entry.sequence,
+                "checked_at": entry.occurred_at,
+                "check": labels[entry.action],
+                "status": "passed" if entry.outcome == "allowed" else "failed",
+            }
+        )
+        if len(rows) == 30:
+            break
+    return {"history": rows, "limit": 30, "readiness_refreshed": False}
+
+
+@app.get("/api/workspace/events")
+def workspace_events(
+    request: Request, workspace_id: Annotated[str, Depends(require_workspace)], after: int = 0
+):
+    """Notify the authenticated browser of committed metadata; never probe a source."""
+
+    async def events():
+        revision = max(0, after)
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and not await request.is_disconnected():
+            with sqlite3.connect(runtime.settings.state_path) as db:
+                row = db.execute(
+                    "SELECT COALESCE(MAX(sequence),0) FROM audit_entries WHERE workspace_id=?",
+                    (workspace_id,),
+                ).fetchone()
+            current = int(row[0])
+            if current != revision:
+                revision = current
+                payload = json.dumps({"revision": revision})
+                yield f"id: {revision}\nevent: workspace_changed\ndata: {payload}\n\n"
+            await asyncio.sleep(0.5)
+        # Short-lived streams allow graceful terminal shutdown; the client reconnects.
+        yield ": refresh\n\n"
+
+    return StreamingResponse(
+        events(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+    )
 
 
 @app.get("/api/playbooks")
@@ -482,6 +742,10 @@ def playbooks(_: Annotated[str, Depends(require_workspace)]):
                 "name": skill.name,
                 "version": skill.version,
                 "tools": [binding.model_dump(mode="json") for binding in skill.tools],
+                "purpose": skill.purpose,
+                "required_evidence": list(skill.required_evidence),
+                "egress": skill.egress,
+                **({"workflow": skill.workflow.model_dump(mode="json")} if skill.workflow else {}),
             }
         )
     return skills
@@ -585,9 +849,7 @@ def create_source(
     principal: Annotated[Principal, Depends(require_principal)],
 ):
     authorize(principal, "core.source.manage", body.id)
-    allowed_refs = set(runtime.settings.allowed_postgres_secret_refs)
-    if runtime.settings.postgres_secret_ref:
-        allowed_refs.add(runtime.settings.postgres_secret_ref)
+    allowed_refs = approved_references(runtime)
     if body.secret_ref not in allowed_refs:
         raise HTTPException(
             status_code=422,
@@ -610,6 +872,9 @@ def create_source(
         "status": "configured",
         "read_only": True,
     }
+    revision = connection_revision(runtime, body.secret_ref)
+    if revision:
+        record["connection_revision"] = revision
     save_audited_source(
         records=(WorkspaceRecord(principal.workspace_id, f"source:{body.id}", record),),
         workspace_id=principal.workspace_id,
@@ -674,12 +939,10 @@ def inspect_source(
             "Review the backend schema allowlist and explicit tables.",
         )
     secret_ref = str(stored["secret_ref"])
-    approved_refs = set(runtime.settings.allowed_postgres_secret_refs)
-    if runtime.settings.postgres_secret_ref:
-        approved_refs.add(runtime.settings.postgres_secret_ref)
+    approved_refs = approved_references(runtime)
     if secret_ref not in approved_refs:
         raise HTTPException(422, "Source credential reference is no longer approved.")
-    dsn = os.getenv(secret_ref)
+    dsn = resolve_connection(runtime, secret_ref)
     if not dsn:
         raise PostgresHTTPError("credential_missing", status_code=409)
     try:
@@ -819,17 +1082,22 @@ def check_source_readiness(
         )
     except PermissionError as exc:
         raise HTTPException(403, "Source scope is outside the current deployment policy.") from exc
-    approved_refs = set(runtime.settings.allowed_postgres_secret_refs)
-    if runtime.settings.postgres_secret_ref:
-        approved_refs.add(runtime.settings.postgres_secret_ref)
+    approved_refs = approved_references(runtime)
     secret_ref = str(stored["secret_ref"])
     if secret_ref not in approved_refs:
         raise HTTPException(422, "Source credential reference is no longer approved.")
-    dsn = os.getenv(secret_ref)
-    if not dsn:
-        raise PostgresHTTPError("credential_missing", status_code=409)
     sql = f"SELECT 1 AS opsgraph_readiness FROM {body.table} LIMIT 1"  # noqa: S608
     try:
+        try:
+            dsn = resolve_connection(runtime, secret_ref)
+        except SetupError:
+            raise ConnectorUnavailable(
+                "Private source connection needs attention.", diagnostic_code="credential_missing"
+            ) from None
+        if not dsn:
+            raise ConnectorUnavailable(
+                "Source connection is missing.", diagnostic_code="credential_missing"
+            )
         plan = query_validator.validate(
             workspace_id=principal.workspace_id,
             sql=sql,
@@ -867,7 +1135,20 @@ def check_source_readiness(
         raise HTTPException(409, str(exc)) from exc
     except (ConnectorUnavailable, UnsafeDatabaseRole, UnsafeQuery) as exc:
         diagnostic_code = _readiness_failure_code(exc)
-        runtime.audit.append(
+        failed = {
+            **stored,
+            "readiness": {
+                "status": "failed",
+                "checked_at": timestamp(),
+                "table": body.table,
+                "reason": diagnostic_code,
+                "source_values_returned": 0,
+            },
+        }
+        save_audited_source(
+            expected=stored_record,
+            records=(WorkspaceRecord(principal.workspace_id, f"source:{source_id}", failed),),
+            conflict_message="Source configuration changed during the check. Review it again.",
             workspace_id=principal.workspace_id,
             actor=principal.subject,
             action="core.source.readiness",
@@ -875,7 +1156,9 @@ def check_source_readiness(
             outcome="rejected",
             details={"table": body.table, "reason": diagnostic_code},
         )
-        raise PostgresHTTPError(diagnostic_code) from None
+        raise PostgresHTTPError(
+            diagnostic_code, status_code=409 if diagnostic_code == "credential_missing" else 422
+        ) from None
     current_policy = authorize(principal, "core.source.readiness", source_id)
     if current_policy != policy_obligations:
         raise HTTPException(409, "Deployment policy changed during readiness. Run it again.")
@@ -950,6 +1233,47 @@ def source_schema(source_id: str, principal: Annotated[Principal, Depends(requir
 @app.get("/api/skills")
 def skills(_: Annotated[str, Depends(require_workspace)]):
     return playbooks(_)
+
+
+@app.get("/api/skills/authoring")
+def skill_authoring(principal: Annotated[Principal, Depends(require_principal)]):
+    """A valid starting definition, bounded by this operator's current policy."""
+    authorize(principal, "core.skill.manage", "workflow-authoring")
+    ceiling = authorize(principal, "core.query.read", "workflow-authoring")
+    template = SkillDefinition.model_validate(
+        {
+            "id": "custom-readonly-workflow",
+            "version": "1.0.0",
+            "name": "My read-only workflow",
+            "purpose": "Answer the user's question from narrowly scoped database observations.",
+            "tools": [
+                {
+                    "tool": name,
+                    **(
+                        {
+                            "settings": {
+                                "max_rows": min(25, ceiling.max_rows),
+                                "timeout_ms": min(1000, ceiling.timeout_ms),
+                                "allowed_schemas": list(ceiling.allowed_schemas),
+                            }
+                        }
+                        if name == "core.sql.select"
+                        else {}
+                    ),
+                }
+                for name, tool in runtime.tools.tools.items()
+                if tool.native or name == "core.sql.select"
+            ],
+            "workflow": {"version": 1, "max_queries": 1, "follow_up_queries": False},
+        }
+    )
+    runtime.skills.validate(template)
+    return {
+        "template": template.model_dump(mode="json", exclude_none=True),
+        "schema": SkillDefinition.model_json_schema(),
+        "steps": ["Review scope", "Plan", "Read approved tables", "Report with references"],
+        "policy_editable": False,
+    }
 
 
 @app.post("/api/skills/drafts")
@@ -1207,3 +1531,8 @@ app.include_router(router_for(runtime, run_api))
 from opsgraph.api.work_outcomes import router_for as work_outcome_router_for  # noqa: E402
 
 app.include_router(work_outcome_router_for(runtime, authorize))
+
+if runtime.settings.mcp_enabled:
+    from opsgraph.api.mcp_server import install_mcp
+
+    install_mcp(app, run_api)

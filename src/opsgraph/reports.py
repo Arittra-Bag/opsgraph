@@ -6,7 +6,7 @@ import html
 import json
 import re
 import unicodedata
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, StrictBool
 
@@ -26,6 +26,16 @@ class ReportOptions(BaseModel):
     include_scope: StrictBool = False
     include_sql: StrictBool = False
     include_rows: StrictBool = False
+
+
+class ReportResult(BaseModel):
+    report_version: Literal[1]
+    filename: str
+    run_id: str
+    snapshot_updated_at: str | None
+    run_status: str
+    included_sections: list[str]
+    markdown: str
 
 
 def _clean(value: Any) -> str:

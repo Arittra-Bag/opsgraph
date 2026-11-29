@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib
+import re
 from collections.abc import Callable
 from typing import Any
 from urllib.parse import urlparse
@@ -19,6 +20,7 @@ from opsgraph.providers.base import (
     require_external_egress,
 )
 from opsgraph.providers.models import (
+    PROVIDER_DEFAULT_ENDPOINTS,
     ProviderCapabilities,
     ProviderConfig,
     ProviderHealth,
@@ -29,6 +31,9 @@ from opsgraph.providers.models import (
 
 ClientFactory = Callable[[ProviderConfig], Any]
 DeterministicResponder = Callable[[StructuredRequest], dict[str, Any]]
+STRICT_SCHEMA_ENDPOINTS = frozenset(
+    {PROVIDER_DEFAULT_ENDPOINTS["openai"], PROVIDER_DEFAULT_ENDPOINTS["groq"]}
+)
 
 
 def _default_deterministic_response(request: StructuredRequest) -> dict[str, Any]:
@@ -207,19 +212,29 @@ class AnthropicProvider:
         )
 
 
-def _wire_schema(schema: dict[str, Any], profile: str) -> dict[str, Any]:
-    """Explicit Ollama grammar projection; canonical application validation stays strict."""
-    if profile == "standard":
+def _wire_schema(
+    schema: dict[str, Any], profile: str, *, require_closed_objects: bool
+) -> dict[str, Any]:
+    """Project provider-specific schema constraints without changing application validation."""
+    if profile == "standard" and not require_closed_objects:
         return schema
+
+    omitted = {"minLength", "maxLength"} if profile == "ollama" else set()
+    if require_closed_objects:
+        omitted.add("default")
 
     def project(value, named_schemas=False):
         if isinstance(value, dict):
             schema_maps = {"properties", "$defs", "definitions", "patternProperties"}
-            return {
-                key: project(child, key in schema_maps)
+            result = {
+                key: project(child, not named_schemas and key in schema_maps)
                 for key, child in value.items()
-                if named_schemas or key not in {"minLength", "maxLength"}
+                if named_schemas or key not in omitted
             }
+            if require_closed_objects and not named_schemas and value.get("type") == "object":
+                result["additionalProperties"] = False
+                result["required"] = list(result.get("properties", {}))
+            return result
         if isinstance(value, list):
             return [project(child) for child in value]
         return value
@@ -289,18 +304,27 @@ class OpenAICompatibleProvider:
                 options["temperature"] = 0
             if self.config.reasoning_effort is not None:
                 options["reasoning_effort"] = self.config.reasoning_effort
+            if self.config.base_url == PROVIDER_DEFAULT_ENDPOINTS["openai"] and re.match(
+                r"^o[0-9]+(?:-|$)", self.config.model
+            ):
+                options["max_completion_tokens"] = self.config.max_output_tokens
+            else:
+                options["max_tokens"] = self.config.max_output_tokens
             response = client.chat.completions.create(
                 **options,
                 model=self.config.model,
                 messages=messages,
-                max_tokens=self.config.max_output_tokens,
                 timeout=self.config.timeout_seconds,
                 response_format={
                     "type": "json_schema",
                     "json_schema": {
                         "name": "opsgraph_response",
                         "strict": True,
-                        "schema": _wire_schema(request.response_schema, self.config.schema_profile),
+                        "schema": _wire_schema(
+                            request.response_schema,
+                            self.config.schema_profile,
+                            require_closed_objects=self.config.base_url in STRICT_SCHEMA_ENDPOINTS,
+                        ),
                     },
                 },
             )

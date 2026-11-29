@@ -173,7 +173,8 @@ def _init(directory: Path) -> int:
 
 
 def main() -> None:
-    args = _parser().parse_args()
+    parser = _parser()
+    args = parser.parse_args()
     if args.command == "no-code":
         from opsgraph.no_code import run_no_code
 
@@ -229,11 +230,17 @@ def main() -> None:
     if args.command == "serve":
         import uvicorn
 
+        from opsgraph.config import get_settings
+
+        mcp_enabled = get_settings().mcp_enabled
+        if mcp_enabled and args.host != "127.0.0.1":
+            parser.error("MCP requires --host 127.0.0.1 with opsgraph serve.")
         uvicorn.run(
             "opsgraph.api.app:app",
             host=args.host,
             port=args.port,
             reload=args.reload,
+            access_log=not mcp_enabled,
         )
 
 

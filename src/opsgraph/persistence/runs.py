@@ -281,6 +281,18 @@ class RunStore:
                     {"note": "Original run timestamps and missing provenance are unavailable."},
                 )
 
+    def has_request(self, workspace: str, request_id: str | None) -> bool:
+        if request_id is None:
+            return False
+        with self.connect() as db:
+            return (
+                db.execute(
+                    "SELECT 1 FROM runs WHERE workspace_id=? AND request_id=?",
+                    (workspace, request_id),
+                ).fetchone()
+                is not None
+            )
+
     def create(self, workspace: str, body: dict[str, Any], *, retry_of=None):
         now = timestamp()
         with self.connect() as db:

@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 from pydantic import SecretStr, ValidationError
 
+from opsgraph.orchestration.connected import InvestigationPlan, _answer_schema
 from opsgraph.providers import (
     ChatMessage,
     EgressDeniedError,
@@ -15,6 +16,7 @@ from opsgraph.providers import (
     StructuredRequest,
     create_provider,
 )
+from opsgraph.providers.models import PROVIDER_DEFAULT_ENDPOINTS
 
 SCHEMA = {
     "type": "object",
@@ -377,6 +379,77 @@ def test_schema_profile_is_explicit_wire_projection_without_mutating_contract(pr
         assert sent["required"] == ["answer"] and sent["additionalProperties"] is False
 
 
+@pytest.mark.parametrize("preset", ["openai", "groq"])
+def test_hosted_strict_schemas_accept_probe_plan_and_answer(preset):
+    import httpx
+    import openai
+
+    plan = {
+        "rationale": "Read one approved table.",
+        "clarification": None,
+        "assistant_message": None,
+        "queries": [{"purpose": "Read records", "sql": "SELECT id FROM public.records"}],
+        "continue_after_results": False,
+    }
+    outputs = iter(
+        [
+            {"answer": "ok"},
+            plan,
+            {"summary": "Observed one record.", "findings": [], "limitations": []},
+        ]
+    )
+
+    def strict(value):
+        if isinstance(value, dict):
+            properties = value.get("properties")
+            if value.get("type") == "object" and (
+                value.get("additionalProperties") is not False
+                or set(value.get("required", [])) != set(properties or {})
+            ):
+                return False
+            return "default" not in value and all(strict(child) for child in value.values())
+        if isinstance(value, list):
+            return all(strict(child) for child in value)
+        return True
+
+    def respond(request):
+        schema = json.loads(request.content)["response_format"]["json_schema"]["schema"]
+        if not strict(schema):
+            return httpx.Response(400, json={"error": {"message": "Invalid strict schema"}})
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"content": json.dumps(next(outputs))}}]},
+        )
+
+    endpoint = PROVIDER_DEFAULT_ENDPOINTS[preset]
+    config = ProviderConfig(
+        kind="openai_compatible",
+        provider_preset=preset,
+        model="fixture-model",
+        base_url=endpoint,
+        egress_enabled=True,
+    )
+    canonical = InvestigationPlan.model_json_schema()
+    with (
+        httpx.Client(transport=httpx.MockTransport(respond), trust_env=False) as http,
+        openai.OpenAI(base_url=endpoint, api_key="fixture", http_client=http) as client,
+    ):
+        adapter = create_provider(config, client_factory=lambda _: client)
+        assert adapter.invoke_structured(REQUEST).output == {"answer": "ok"}
+        assert (
+            adapter.invoke_structured(
+                REQUEST.model_copy(update={"response_schema": canonical})
+            ).output
+            == plan
+        )
+        answer = adapter.invoke_structured(
+            REQUEST.model_copy(update={"response_schema": _answer_schema(["sha256:fixture"])})
+        )
+        assert answer.output["summary"] == "Observed one record."
+    assert canonical == InvestigationPlan.model_json_schema()
+    assert InvestigationPlan.model_validate(plan).continue_after_results is False
+
+
 def test_operator_timeout_remains_bounded_for_slower_local_hardware():
     config = ProviderConfig(
         kind="openai_compatible", model="local", base_url="http://localhost/v1", timeout_seconds=600
@@ -395,6 +468,45 @@ def test_operator_timeout_remains_bounded_for_slower_local_hardware():
         ).timeout_seconds
         == 30
     )
+
+
+@pytest.mark.parametrize(
+    ("endpoint", "model", "expected"),
+    [
+        (PROVIDER_DEFAULT_ENDPOINTS["openai"], "o1", "max_completion_tokens"),
+        (PROVIDER_DEFAULT_ENDPOINTS["openai"], "o3-mini-2025-01-31", "max_completion_tokens"),
+        (PROVIDER_DEFAULT_ENDPOINTS["openai"], "gpt-fixture", "max_tokens"),
+        ("http://127.0.0.1:11434/v1", "o3-fixture", "max_tokens"),
+    ],
+)
+def test_openai_o_series_sends_the_supported_bounded_token_field(endpoint, model, expected):
+    import httpx
+    import openai
+
+    calls = []
+
+    def respond(request):
+        body = json.loads(request.content)
+        calls.append(body)
+        return httpx.Response(200, json={"choices": [{"message": {"content": '{"answer":"ok"}'}}]})
+
+    config = ProviderConfig(
+        kind="openai_compatible",
+        model=model,
+        base_url=endpoint,
+        egress_enabled=True,
+        max_output_tokens=512,
+    )
+    with (
+        httpx.Client(transport=httpx.MockTransport(respond), trust_env=False) as http,
+        openai.OpenAI(base_url=endpoint, api_key="fixture", http_client=http) as client,
+    ):
+        provider = create_provider(config, client_factory=lambda _: client)
+        assert provider.invoke_structured(REQUEST).output == {"answer": "ok"}
+    assert len(calls) == 1
+    token_fields = {"max_tokens", "max_completion_tokens"}
+    assert calls[0].keys() & token_fields == {expected}
+    assert calls[0][expected] == 512
 
 
 @pytest.mark.parametrize("reported", ["actual-model-revision", None])

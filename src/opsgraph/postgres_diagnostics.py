@@ -58,6 +58,16 @@ _DIAGNOSTICS = {
             ),
         ),
         ConnectionDiagnostic(
+            "unsupported_client_encoding",
+            "Unsupported PostgreSQL client encoding",
+            "OpsGraph cannot use a connection with SQL_ASCII client encoding.",
+            (
+                "Ask your database administrator to identify the source's text encoding.",
+                "Use a supported decoded client encoding, such as UTF8 for valid UTF-8 data.",
+                "Inspect the source again after correcting the connection.",
+            ),
+        ),
+        ConnectionDiagnostic(
             "tls_required",
             "Verified TLS required",
             "Remote PostgreSQL requires sslmode=verify-full.",
@@ -87,6 +97,16 @@ _DIAGNOSTICS = {
                 "and are readable privately.",
                 "Verify the endpoint accepts PostgreSQL TLS and use the provider's current CA.",
                 "Do not disable certificate verification to bypass this failure.",
+            ),
+        ),
+        ConnectionDiagnostic(
+            "tls_client_certificate_required",
+            "PostgreSQL client certificate required",
+            "The PostgreSQL server requires a valid client certificate for this connection.",
+            (
+                "Get the client certificate and its matching private key from your administrator.",
+                "Set sslcert and sslkey to the private files on the OpsGraph backend.",
+                "Keep sslmode=verify-full and the trusted server CA configured.",
             ),
         ),
         ConnectionDiagnostic(
@@ -220,13 +240,20 @@ def classify_postgres_failure(error: Exception, *, connecting: bool = False) -> 
         "57P03": "capacity_unavailable",
         "57014": "query_timeout",
     }
-    if state in states:
-        return states[state]
     # libpq connection failures commonly have no SQLSTATE. Never expose this text.
     message = str(error).lower()[:4096] if connecting else ""
+    fatal_messages = tuple(line.partition("fatal:")[2].strip() for line in message.splitlines())
+    if state in (None, "28000") and "connection requires a valid client certificate" in (
+        fatal_messages
+    ):
+        return "tls_client_certificate_required"
+    if state in states:
+        return states[state]
     if "password authentication failed" in message or "no password supplied" in message:
         return "authentication_failed"
-    if "no pg_hba.conf entry" in message:
+    if "no pg_hba.conf entry" in message or any(
+        reason.startswith("permission denied for database ") for reason in fatal_messages
+    ):
         return "access_denied"
     if any(
         value in message

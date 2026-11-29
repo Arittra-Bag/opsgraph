@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, field_validator
 
 from opsgraph.api.dependencies import require_principal
+from opsgraph.api.reference import ApiError
 from opsgraph.audit.sqlite import AuditIntegrityError
 from opsgraph.brokers.query import intersect_obligations
 from opsgraph.domain import Obligation, Principal
@@ -32,11 +33,25 @@ class ContractReview(BaseModel):
         return value
 
 
+class ReviewedContract(BaseModel):
+    record_type: Literal["work_outcome_contract"]
+    definition: WorkOutcomeContract
+    source_revision: str
+    source_access_revision: str | None = None
+
+
 def router_for(runtime, authorize):
     router = APIRouter()
+    auth_error = {"model": ApiError, "description": "Missing or invalid workspace key"}
+    policy_error = {"model": ApiError, "description": "Policy denied source access"}
 
-    @router.get("/api/work-outcomes/contracts")
+    @router.get(
+        "/api/work-outcomes/contracts",
+        operation_id="list_saved_export_rules",
+        responses={200: {"model": list[ReviewedContract]}, 401: auth_error, 403: policy_error},
+    )
     def listing(principal: Annotated[Principal, Depends(require_principal)]):
+        """Return saved rule reviews. Admission separately checks current source readiness."""
         result = []
         for record in runtime.store.list(workspace_id=principal.workspace_id):
             if record.value.get("record_type") != "work_outcome_contract":
@@ -46,8 +61,22 @@ def router_for(runtime, authorize):
             result.append(record.value)
         return result
 
-    @router.post("/api/work-outcomes/contracts")
+    @router.post(
+        "/api/work-outcomes/contracts",
+        operation_id="review_export_rules",
+        responses={
+            200: {"model": ReviewedContract},
+            401: auth_error,
+            403: policy_error,
+            409: {
+                "model": ApiError,
+                "description": "Review conflicts with the saved source or rule",
+            },
+            503: {"model": ApiError, "description": "Local state or audit storage is unavailable"},
+        },
+    )
     def review(body: ContractReview, principal: Annotated[Principal, Depends(require_principal)]):
+        """Record an explicit operator review of a source-scoped, immutable rule version."""
         contract = body.definition
         actions = ("core.source.manage", "core.schema.inspect", "core.query.read")
         permissions = {

@@ -4,19 +4,21 @@ build-backend = "hatchling.build"
 
 [project]
 name = "opsgraph"
-version = "1.0.0"
+version = "2.0.0"
 description = "Self-hosted, policy-gated operational investigation workspace"
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.11,<3.14"
 dependencies = [
   "fastapi>=0.116,<1",
+  "fastmcp==3.4.4",
   "uvicorn[standard]>=0.35,<1",
   "pydantic>=2.11,<3",
   "pydantic-settings>=2.10,<3",
   "python-dotenv>=1.1,<2",
   "pyyaml>=6,<7",
   "langgraph>=1.0,<2",
+  "mcp==1.30.0",
   "pglast>=7,<8",
   "psycopg[binary]>=3.2,<4",
   "prompt-toolkit>=3.0.52,<4",
@@ -43,6 +45,19 @@ packages = ["src/opsgraph"]
 exclude = ["/PKG-INFO", "/docs"]
 
 [tool.hatch.build.targets.sdist.force-include]
+"docs/adr/0001-local-fastmcp.md" = "docs/adr/0001-local-fastmcp.md"
+"docs/local-mcp.md" = "docs/local-mcp.md"
+"docs/rest-api.md" = "docs/rest-api.md"
+"docs/release/release-notes-2.0.0.md" = "docs/release/release-notes-2.0.0.md"
+"docs/release/notices/source-manifest-2.0.0.json" = "docs/release/notices/source-manifest-2.0.0.json"
+"docs/release/notices/caio-threadpool-NOTICE.txt" = "docs/release/notices/caio-threadpool-NOTICE.txt"
+"docs/release/notices/CFFI-Windows-libffi-LICENSE.txt" = "docs/release/notices/CFFI-Windows-libffi-LICENSE.txt"
+"docs/release/notices/libffi-3.4.6-LICENSE.txt" = "docs/release/notices/libffi-3.4.6-LICENSE.txt"
+"docs/release/notices/OpenSSL-4.0.3-ACKNOWLEDGEMENTS.md" = "docs/release/notices/OpenSSL-4.0.3-ACKNOWLEDGEMENTS.md"
+"docs/release/notices/OpenSSL-4.0.3-AUTHORS.md" = "docs/release/notices/OpenSSL-4.0.3-AUTHORS.md"
+"docs/release/notices/OpenSSL-4.0.3-LICENSE.txt" = "docs/release/notices/OpenSSL-4.0.3-LICENSE.txt"
+"docs/release/notices/Rust-native-NOTICES.txt" = "docs/release/notices/Rust-native-NOTICES.txt"
+"docs/investigation-workflows.md" = "docs/investigation-workflows.md"
 "docs/work-outcome-audits.md" = "docs/work-outcome-audits.md"
 "docs/assets/missed-work/baseline.jpg" = "docs/assets/missed-work/baseline.jpg"
 "docs/assets/missed-work/recheck.jpg" = "docs/assets/missed-work/recheck.jpg"
@@ -70,6 +85,7 @@ exclude = ["/PKG-INFO", "/docs"]
 "docs/production-readiness.md" = "docs/production-readiness.md"
 "docs/quickstart.md" = "docs/quickstart.md"
 "docs/release/build-and-dependencies.md" = "docs/release/build-and-dependencies.md"
+"docs/release/connector-qualification.md" = "docs/release/connector-qualification.md"
 "docs/release/distribution.md" = "docs/release/distribution.md"
 "docs/release/notices/GPL-3.0.txt" = "docs/release/notices/GPL-3.0.txt"
 "docs/release/notices/Kerberos-1.22.2-NOTICE.txt" = "docs/release/notices/Kerberos-1.22.2-NOTICE.txt"

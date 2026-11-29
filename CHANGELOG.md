@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.0.0
+
+- Optional [local MCP](docs/local-mcp.md) for approved sources, bounded
+  investigations, model-free export audits and saved evidence.
+- Offline [REST API reference](docs/rest-api.md) with workspace-key authentication.
+- Private source connections with guided readiness, custom investigation
+  workflows, and [reviewed export audits](docs/work-outcome-audits.md).
+- Selecting a saved export audit on a narrow layout reveals and focuses its
+  matching result.
+
+See the [2.0.0 release notes](docs/release/release-notes-2.0.0.md) for upgrade
+and rollback instructions.
+
 ## 1.0.0 — first stable release
 
 - Separate no-code setup with practice data, interactive terminal guidance and

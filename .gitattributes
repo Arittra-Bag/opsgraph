@@ -1,2 +1,4 @@
 # Keep source and notice hashes identical across native release builds.
 * text=auto eol=lf
+# Preserve upstream notice bytes for the bundled offline Swagger reference.
+src/opsgraph/api/_swagger/swagger-ui-bundle.js.LICENSE.txt -text whitespace=-blank-at-eol
