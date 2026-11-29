@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 from pydantic import SecretStr, ValidationError
 
+from opsgraph.orchestration.connected import InvestigationPlan, _answer_schema
 from opsgraph.providers import (
     ChatMessage,
     EgressDeniedError,
@@ -15,6 +16,7 @@ from opsgraph.providers import (
     StructuredRequest,
     create_provider,
 )
+from opsgraph.providers.models import PROVIDER_DEFAULT_ENDPOINTS
 
 SCHEMA = {
     "type": "object",
@@ -375,6 +377,77 @@ def test_schema_profile_is_explicit_wire_projection_without_mutating_contract(pr
         assert sent["properties"]["minLength"] == {"type": "string"}
         assert sent["$defs"]["Nested"]["properties"]["label"] == {"type": "string"}
         assert sent["required"] == ["answer"] and sent["additionalProperties"] is False
+
+
+@pytest.mark.parametrize("preset", ["openai", "groq"])
+def test_hosted_strict_schemas_accept_probe_plan_and_answer(preset):
+    import httpx
+    import openai
+
+    plan = {
+        "rationale": "Read one approved table.",
+        "clarification": None,
+        "assistant_message": None,
+        "queries": [{"purpose": "Read records", "sql": "SELECT id FROM public.records"}],
+        "continue_after_results": False,
+    }
+    outputs = iter(
+        [
+            {"answer": "ok"},
+            plan,
+            {"summary": "Observed one record.", "findings": [], "limitations": []},
+        ]
+    )
+
+    def strict(value):
+        if isinstance(value, dict):
+            properties = value.get("properties")
+            if value.get("type") == "object" and (
+                value.get("additionalProperties") is not False
+                or set(value.get("required", [])) != set(properties or {})
+            ):
+                return False
+            return "default" not in value and all(strict(child) for child in value.values())
+        if isinstance(value, list):
+            return all(strict(child) for child in value)
+        return True
+
+    def respond(request):
+        schema = json.loads(request.content)["response_format"]["json_schema"]["schema"]
+        if not strict(schema):
+            return httpx.Response(400, json={"error": {"message": "Invalid strict schema"}})
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"content": json.dumps(next(outputs))}}]},
+        )
+
+    endpoint = PROVIDER_DEFAULT_ENDPOINTS[preset]
+    config = ProviderConfig(
+        kind="openai_compatible",
+        provider_preset=preset,
+        model="fixture-model",
+        base_url=endpoint,
+        egress_enabled=True,
+    )
+    canonical = InvestigationPlan.model_json_schema()
+    with (
+        httpx.Client(transport=httpx.MockTransport(respond), trust_env=False) as http,
+        openai.OpenAI(base_url=endpoint, api_key="fixture", http_client=http) as client,
+    ):
+        adapter = create_provider(config, client_factory=lambda _: client)
+        assert adapter.invoke_structured(REQUEST).output == {"answer": "ok"}
+        assert (
+            adapter.invoke_structured(
+                REQUEST.model_copy(update={"response_schema": canonical})
+            ).output
+            == plan
+        )
+        answer = adapter.invoke_structured(
+            REQUEST.model_copy(update={"response_schema": _answer_schema(["sha256:fixture"])})
+        )
+        assert answer.output["summary"] == "Observed one record."
+    assert canonical == InvestigationPlan.model_json_schema()
+    assert InvestigationPlan.model_validate(plan).continue_after_results is False
 
 
 def test_operator_timeout_remains_bounded_for_slower_local_hardware():
