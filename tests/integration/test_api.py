@@ -1,6 +1,7 @@
 import sqlite3
 import threading
 import time
+from importlib import import_module
 
 import pytest
 from fastapi.testclient import TestClient
@@ -13,6 +14,12 @@ client = TestClient(app)
 
 def auth() -> dict[str, str]:
     return {"X-OpsGraph-Key": get_settings().api_key}
+
+
+def test_index_shows_the_installed_major_and_minor_version(monkeypatch):
+    monkeypatch.setattr(import_module("opsgraph.api.app"), "__version__", "3.14.15")
+
+    assert "OpsGraph <em>3.14</em>" in client.get("/").text
 
 
 def test_health_and_bootstrap_are_public():
