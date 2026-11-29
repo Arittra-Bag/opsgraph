@@ -191,14 +191,17 @@ HOSTING_GUIDES = (
         "DigitalOcean Managed PostgreSQL with trusted-source controls.",
         "Use the host and port from Connection Details. Do not assume port 5432.",
         "Add the backend as a trusted source or use a reachable private-network route.",
-        "Use the provider's verify-full connection settings and its "
-        "required CA or supported system trust.",
+        "Use sslmode=verify-full. Standard Edition uses the cluster CA; "
+        "Advanced Edition uses system trust with libpq 16 or newer.",
         (
             "Create a dedicated SELECT-only login, separate from the administrative account.",
-            "In Connection Details, choose public or VPC networking, database and "
-            "your read-only user. Download the cluster CA to the backend and configure "
-            "sslrootcert with sslmode=verify-full.",
-            "Enter the private DSN on the backend, then inspect and verify the approved scope.",
+            "In Connection Details, choose public or VPC networking, the database, and "
+            "your read-only user. Enable verify-full.",
+            "Standard Edition: download the cluster CA. Upload the PEM or set "
+            "sslrootcert to its path on the backend.",
+            "Advanced Edition: there is no downloadable cluster CA. With libpq 16 or "
+            "newer, append &sslrootcert=system to the copied verify-full URI and "
+            "leave the CA upload and path fields empty.",
         ),
         (
             "Connection Details may show sslmode=require. Full hostname "
@@ -261,7 +264,9 @@ def terminal_connection_help(profile: str) -> tuple[tuple[str, ...], str, tuple[
         "digitalocean": (
             "Open DigitalOcean Control Panel, then Databases, and select your PostgreSQL cluster.",
             "Open Connection Details. Choose the database, read-only user and reachable network.",
-            "Copy the connection string and download the cluster's certificate file.",
+            "Standard Edition: enable verify-full, copy the URI, and download the cluster CA.",
+            "Advanced Edition: enable verify-full and copy the URI. There is no cluster CA to "
+            "download. With libpq 16 or newer, use sslrootcert=system instead of a CA file path.",
             "Add this computer as a trusted source. Keep the port shown in Connection Details.",
         ),
     }
