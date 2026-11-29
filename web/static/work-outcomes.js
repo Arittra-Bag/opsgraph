@@ -41,39 +41,65 @@
     const complete = left.overdue_examples_complete && a.every(item => b.has(item.promise_id));
     return `Overdue and still not ready: ${left.counts.overdue_unresolved} → ${right.counts.overdue_unresolved}. ${complete ? recovered : `At least ${recovered}`} previously overdue export requests are now recorded as ready${complete ? '' : ' in the limited examples'}. This does not explain why they became ready.`;
   }
-  function mount({ request, authenticated, openRun, download, document: doc = document, schedule = setTimeout, unschedule = clearTimeout }) {
+  function mount({ request, authenticated, openRun, download, preserveFocus, document: doc = document, schedule = setTimeout, unschedule = clearTimeout }) {
     const $ = id => doc.getElementById(id);
     if (!$('mwForm')) return null;
     let generation = 0, connected = false, busy = false, contracts = [], run = null, timer = null, previous = null, history = [];
+    let refreshing = false, loadingSaved = false, finishSavedFocus = null;
     const text = (id, value) => { $(id).textContent = value; };
     const error = (value = '') => { text('mwError', value); $('mwError').hidden = !value; };
     const current = token => connected && authenticated() && token === generation;
+    // Match the single-column .outcome-layout breakpoint.
+    const singleColumn = () => doc.defaultView.matchMedia('(max-width: 1100px)').matches;
     const identifier = value => {
       if (typeof value !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(value)) throw new Error('Invalid saved audit identifier.');
       return value;
     };
     function controls() {
-      $('mwFields').disabled = !connected || busy || !contracts.length;
-      $('mwReviewFields').disabled = !connected || busy;
+      const editingBlocked = !connected || (busy && !refreshing);
+      $('mwFields').disabled = editingBlocked || !contracts.length;
+      $('mwReviewFields').disabled = editingBlocked;
       $('mwRefresh').disabled = !connected || busy;
-      $('mwRecheckFields').disabled = !connected || busy || run?.status !== 'completed' || !run?.answer?.work_outcome;
+      $('mwRecheckFields').disabled = editingBlocked || run?.status !== 'completed' || !run?.answer?.work_outcome;
+      // A catalog refresh should not blur an editor while submissions are blocked.
+      ['mwRun', 'mwSave', 'mwRecheck'].forEach(id => { $(id).disabled = refreshing; });
       $('mwInspect').disabled = !connected || busy || !run;
       $('mwExport').disabled = !connected || busy || !run;
       $('mwCancel').hidden = !run || terminal(run.status);
       $('mwCancel').disabled = !connected || run?.status === 'cancelling';
-      $('mwHistory').querySelectorAll('button').forEach(node => { node.disabled = busy; });
+      $('mwHistory').querySelectorAll('button').forEach(node => { node.disabled = busy && !loadingSaved; });
+    }
+    function leaveView() { finishSavedFocus?.(); }
+    function watchSavedFocus(button) {
+      // Some browsers do not focus buttons on pointer activation.
+      const initialFocus = doc.activeElement;
+      const events = ['focusin', 'pointerdown', 'keydown', 'wheel'];
+      const cancel = event => {
+        if (event.type !== 'focusin' || (event.target !== button && event.target !== doc.body)) leaveView();
+      };
+      events.forEach(type => doc.addEventListener(type, cancel, true));
+      doc.defaultView.addEventListener('offline', cancel);
+      finishSavedFocus = () => {
+        finishSavedFocus = null;
+        events.forEach(type => doc.removeEventListener(type, cancel, true));
+        doc.defaultView.removeEventListener('offline', cancel);
+        return [button, initialFocus, doc.body].includes(doc.activeElement);
+      };
     }
     function node(tag, value) { const element = doc.createElement(tag); element.textContent = value; return element; }
     function renderHistory() {
-      $('mwHistory').replaceChildren();
-      history.forEach(item => {
-        const scope = item.answer?.work_outcome?.scope || item.work_outcome;
-        const button = node('button', `${item.status} · ${scope.tenant_id} · checked through ${scope.as_of} · ${item.id}`);
-        button.type = 'button'; button.className = 'outcome-history secondary';
-        button.addEventListener('click', () => void load(item.id)); $('mwHistory').append(button);
+      preserveFocus(() => {
+        $('mwHistory').replaceChildren();
+        history.forEach(item => {
+          const scope = item.answer?.work_outcome?.scope || item.work_outcome;
+          const button = node('button', `${item.status} · ${scope.tenant_id} · checked through ${scope.as_of} · ${item.id}`);
+          button.type = 'button'; button.className = 'outcome-history secondary';
+          button.dataset.focusKey = `saved-audit:${item.id}`;
+          button.addEventListener('click', () => void load(item.id, button)); $('mwHistory').append(button);
+        });
+        if (!history.length) text('mwHistory', 'No saved export audits yet.');
+        controls();
       });
-      if (!history.length) text('mwHistory', 'No saved export audits yet.');
-      controls();
     }
     function definition() {
       const selected = $('mwContract').value === '' ? null : contracts[Number($('mwContract').value)];
@@ -85,13 +111,14 @@
       $('mwLater').value = '';
     }
     function reset() {
+      leaveView(); refreshing = false; loadingSaved = false;
       generation++; connected = false; busy = false; unschedule(timer); timer = null; contracts = []; history = [];
       clearResult(); $('mwForm').reset(); $('mwReviewForm').reset(); $('mwContract').replaceChildren(node('option', 'Select reviewed export rules')); $('mwContract').firstChild.value = '';
       text('mwDefinition', 'No export rules selected.'); text('mwHistory', 'No audits loaded.'); text('mwStatus', 'Connect workspace to load reviewed export rules.'); error(); controls();
     }
     async function refresh() {
       if (!connected || busy) return;
-      const token = ++generation; unschedule(timer); error(); busy = true; controls();
+      const token = ++generation; unschedule(timer); error(); busy = refreshing = true; controls();
       text('mwStatus', 'Loading reviewed contracts and saved audits…');
       try {
         const [definitions, audits] = await Promise.all([request('/api/work-outcomes/contracts'), request('/api/runs')]);
@@ -105,7 +132,7 @@
         definition(); history = audits.filter(item => item.work_outcome); renderHistory();
         text('mwStatus', contracts.length ? `${contracts.length} reviewed export rule set(s). PostgreSQL readiness and permissions are checked again for every run.` : 'No reviewed export rules. Review the advanced setup below after connecting a source.');
       } catch (failure) { if (current(token)) error(failure.message); }
-      finally { if (current(token)) { busy = false; controls(); } }
+      finally { if (current(token)) { busy = refreshing = false; controls(); } }
     }
     async function connect() { reset(); connected = authenticated(); controls(); if (connected) await refresh(); }
     function render(saved) {
@@ -142,19 +169,32 @@
       try {
         const saved = await request(`/api/runs/${identifier(id)}`);
         if (!current(token)) return;
+        if (saved.id !== id) throw new Error('The backend returned a different saved audit.');
         render(saved);
+        const reveal = finishSavedFocus?.();
+        const title = reveal && singleColumn() ? $('mwResultTitle') : null;
+        if (title?.isConnected && title.getClientRects().length) title.focus({ preventScroll: true });
         if (terminal(saved.status)) {
           // Use this already-authorized saved response; no second read or stale refresh.
           history = [saved, ...history.filter(item => item.id !== saved.id)];
-          busy = false; renderHistory();
+          busy = loadingSaved = false; renderHistory();
         }
         else timer = schedule(() => void poll(id, token), 800);
-      } catch (failure) { if (current(token)) { busy = false; controls(); error(`${failure.message} Saved audit ${id} can be reopened using Refresh saved audits.`); } }
+        // Center clear of top chrome; avoid a scroll animation in either motion mode.
+        if (title && doc.activeElement === title) title.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+      } catch (failure) {
+        if (!current(token)) return;
+        leaveView(); busy = loadingSaved = false; controls();
+        error(`${failure.message} Saved audit ${id} can be reopened using Refresh saved audits.`);
+      }
     }
-    async function load(id) {
-      if (busy || !connected) return;
+    async function load(id, button) {
+      if (!connected || (busy && !loadingSaved)) return;
+      leaveView();
+      loadingSaved = Boolean(button) && singleColumn();
+      if (loadingSaved) watchSavedFocus(button);
       const token = ++generation; busy = true; unschedule(timer); error(); clearResult(); controls();
-      await poll(identifier(id), token);
+      await poll(id, token);
     }
     async function submit(capturedScope, sourceId, parent = null) {
       const token = ++generation; busy = true; unschedule(timer); error(); controls();
@@ -212,7 +252,7 @@
       try { await request(`/api/runs/${id}/cancel`, { method: 'POST' }); if (current(token)) text('mwStatus', 'Cancellation requested; waiting for the backend to confirm.'); }
       catch (failure) { if (current(token)) { error(failure.message); controls(); } }
     });
-    reset(); return { connect, reset, refresh, load };
+    reset(); return { connect, reset, refresh, load, leaveView };
   }
   window.OpsGraphWorkOutcomes = { mount, utc, scope, comparison, sameCohort, readable };
 })();

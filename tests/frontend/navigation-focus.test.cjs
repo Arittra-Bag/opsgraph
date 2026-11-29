@@ -19,14 +19,15 @@ function fixture(width = 1280) {
     return nodes.get(selector);
   };
   const state = { authEpoch: 0, authenticated: false, activeDrawer: null };
-  const hidden = [];
+  const hidden = [], auditCalls = [];
   const context = vm.createContext({ $, $$: () => [], state, document, viewState,
     window: { matchMedia: () => ({ matches: width <= 900 }) },
+    workOutcomes: { leaveView() { auditCalls.push('leave'); }, refresh() { auditCalls.push('refresh'); } },
     setHistoryHidden(value) { hidden.push(value); $('#historyPanel').hidden = value; },
   });
   vm.runInContext(source.slice(source.indexOf('  function showView('), source.indexOf('  function openDrawer(')), context);
   vm.runInContext(source.slice(source.indexOf('  function positionSelectedTurn('), source.indexOf('  async function openRun(')), context);
-  return { $, state, document, context, hidden };
+  return { $, state, document, context, hidden, auditCalls };
 }
 
 test('returning to investigations focuses the visible question when history is hidden', () => {
@@ -45,6 +46,15 @@ test('new investigation focuses its composer heading rather than the hidden hist
 test('visible history remains the investigation navigation heading', () => {
   const f = fixture(); f.context.showView('investigations');
   assert.equal(f.document.activeElement, f.$('[data-view-panel="investigations"] h1'));
+});
+
+test('navigation away cancels saved audit focus even when the app does not move focus', () => {
+  const f = fixture(); f.state.authenticated = true;
+  f.context.showView('work-outcomes', false);
+  f.context.showView('sources', false);
+  f.context.showView('work-outcomes', false);
+  assert.deepEqual(f.auditCalls, ['refresh', 'leave', 'refresh']);
+  assert.equal(f.document.activeElement, null);
 });
 
 for (const width of [390, 768, 900, 901, 1280]) test(`selecting a turn at ${width}px focuses it and collapses only narrow history`, () => {

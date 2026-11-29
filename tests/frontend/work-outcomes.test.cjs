@@ -5,9 +5,10 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const source = fs.readFileSync('src/opsgraph/web/static/work-outcomes.js', 'utf8');
 const app = fs.readFileSync('src/opsgraph/web/static/app.js', 'utf8');
-function fixture() {
+function fixture({ narrow = true } = {}) {
+  const interactions = new Map(), focus = [], scrolls = [];
   class Node {
-    constructor(tag = '') { this.tag = tag; this.value = ''; this.children = []; this.listeners = {}; this.disabled = false; this.hidden = false; this.checked = false; this.textContent = ''; }
+    constructor(tag = '') { this.tag = tag; this.value = ''; this.children = []; this.listeners = {}; this.dataset = {}; this.disabled = false; this.hidden = false; this.checked = false; this.textContent = ''; }
     get textContent() { return this.text || ''; }
     set textContent(value) { this.text = value; this.children = []; }
     append(...values) { this.children.push(...values); }
@@ -15,17 +16,38 @@ function fixture() {
     get firstChild() { return this.children[0]; }
     addEventListener(type, handler) { this.listeners[type] = handler; }
     querySelectorAll() { return this.children.filter(n => n.tag === 'button'); }
+    getClientRects() { return this.hidden ? [] : [{}]; }
+    get isConnected() { return !this.detached; }
+    focus(options) {
+      doc.activeElement = this;
+      focus.push({ target: this, options });
+      interactions.get('focusin')?.({ type: 'focusin', target: this });
+    }
+    scrollIntoView(options) { scrolls.push({ target: this, options }); }
     reset() {}
   }
   const nodes = new Map(); const $ = id => { if (!nodes.has(id)) nodes.set(id, new Node()); return nodes.get(id); };
-  const doc = { getElementById: $, createElement: tag => new Node(tag) };
+  const body = new Node('body');
+  const events = {
+    addEventListener: (type, handler) => interactions.set(type, handler),
+    removeEventListener: (type, handler) => { if (interactions.get(type) === handler) interactions.delete(type); },
+  };
+  const doc = {
+    getElementById: $, createElement: tag => new Node(tag), body, activeElement: body,
+    defaultView: { ...events, matchMedia: query => ({ matches: narrow && query === '(max-width: 1100px)' }) },
+    ...events,
+  };
   const context = vm.createContext({ window: {}, document: doc, Date, Map, Set, setTimeout, clearTimeout });
   vm.runInContext(source, context);
   const calls = [], scheduled = [], downloads = []; let auth = true;
   let reply = path => path.includes('contracts') ? [{ definition: { id: 'customer-exports', version: 1, source_id: 'exports-db' } }] : [];
   const api = context.window.OpsGraphWorkOutcomes;
-  const mounted = api.mount({ document: doc, request: async (path, options) => { calls.push({ path, options }); return reply(path, options); }, authenticated: () => auth, openRun() {}, download: (...args) => downloads.push(args), schedule: fn => { scheduled.push(fn); return scheduled.length; }, unschedule() {} });
-  return { $, api, mounted, calls, scheduled, downloads, setReply: fn => { reply = fn; }, disconnect: () => { auth = false; mounted.reset(); } };
+  const mounted = api.mount({ document: doc, request: async (path, options) => { calls.push({ path, options }); return reply(path, options); }, authenticated: () => auth, openRun() {}, download: (...args) => downloads.push(args), preserveFocus: update => update(), schedule: fn => { scheduled.push(fn); return scheduled.length; }, unschedule() {} });
+  return {
+    $, api, mounted, calls, scheduled, downloads, doc, focus, scrolls, interactions,
+    setReply: fn => { reply = fn; },
+    disconnect: () => { auth = false; mounted.reset(); },
+  };
 }
 const input = { contract_id: 'customer-exports', version: 1, tenant_id: 'tenant-a', start: '2026-10-11T11:00:00.000Z', end: '2026-10-11T12:00:00.000Z', as_of: '2026-10-11T12:00:00.000Z' };
 function calculation(overdue = 12, examples = []) {
@@ -33,6 +55,111 @@ function calculation(overdue = 12, examples = []) {
 }
 function saved(calc = calculation(), status = 'completed') { return { id: 'run-test', work_outcome: input, status, answer: status === 'completed' ? { work_outcome: calc, limitations: ['Source coverage is a premise.'] } : null, evidence: [] }; }
 const flush = () => new Promise(resolve => setImmediate(resolve));
+
+async function savedHistory(f, ...runs) {
+  f.setReply(path => path === '/api/runs' ? runs : [{ definition: { id: 'customer-exports', version: 1, source_id: 'exports-db' } }]);
+  await f.mounted.connect();
+  return f.$('mwHistory').children;
+}
+
+test('saved history moves focus to the matching narrow-layout title once, even when later polls complete', async () => {
+  const f = fixture(), pending = saved(null, 'running'), done = saved();
+  const [button] = await savedHistory(f, pending);
+  let response = pending;
+  f.setReply(() => response);
+  button.focus(); button.listeners.click(); await flush();
+  const title = f.$('mwResultTitle');
+  assert.equal(f.doc.activeElement, title);
+  assert.equal(f.focus.at(-1).options.preventScroll, true);
+  assert.equal(f.scrolls.length, 1);
+  assert.equal(f.scrolls[0].target, title);
+  assert.equal(f.scrolls[0].options.block, 'center');
+  assert.equal(f.scrolls[0].options.behavior, 'instant');
+  assert.equal(JSON.parse(f.$('mwEvidence').textContent).run_id, pending.id);
+  const cancel = f.$('mwCancel');
+  cancel.focus();
+  response = done; f.scheduled[0](); await flush();
+  assert.equal(title.textContent, 'Export audit · completed');
+  assert.equal(f.scrolls.length, 1);
+  assert.equal(f.focus.filter(item => item.target === title).length, 1);
+  assert.equal(f.$('mwExport').disabled, false);
+  assert.equal(f.interactions.size, 0);
+});
+
+test('latest saved history selection wins if its response arrives before an earlier one', async () => {
+  const f = fixture(), first = saved(), second = { ...saved(), id: 'run-second' };
+  const [a, b] = await savedHistory(f, first, second);
+  let resolve;
+  f.setReply(path => path.endsWith(first.id) ? new Promise(done => { resolve = done; }) : second);
+  a.focus(); a.listeners.click();
+  assert.equal(b.disabled, false);
+  b.focus(); b.listeners.click(); await flush();
+  assert.equal(f.doc.activeElement, f.$('mwResultTitle'));
+  assert.equal(JSON.parse(f.$('mwEvidence').textContent).run_id, second.id);
+  resolve(first); await flush();
+  assert.equal(JSON.parse(f.$('mwEvidence').textContent).run_id, second.id);
+  assert.equal(f.scrolls.length, 1);
+});
+
+test('focus intent ends when the user moves, leaves the view, disconnects, or the title is detached', async () => {
+  for (const exit of [
+    f => f.$('mwTenant').focus(),
+    f => f.interactions.get('keydown')?.({ type: 'keydown' }),
+    f => f.interactions.get('pointerdown')?.({ type: 'pointerdown' }),
+    f => f.interactions.get('offline')?.({ type: 'offline' }),
+    f => f.mounted.leaveView(),
+    f => f.disconnect(),
+    f => { f.$('mwResultTitle').detached = true; },
+  ]) {
+    const f = fixture(), [button] = await savedHistory(f, saved());
+    let resolve;
+    f.setReply(() => new Promise(done => { resolve = done; }));
+    button.focus(); button.listeners.click();
+    exit(f); resolve(saved()); await flush();
+    assert.notEqual(f.doc.activeElement, f.$('mwResultTitle'));
+    assert.equal(f.scrolls.length, 0);
+    assert.equal(f.interactions.size, 0);
+  }
+});
+
+test('saved audit request errors and mismatched IDs retain the history control and clear focus intent', async () => {
+  for (const reply of [
+    () => { throw new Error('Audit unavailable'); },
+    () => ({ ...saved(), id: 'run-different' }),
+  ]) {
+    const f = fixture(), [button] = await savedHistory(f, saved());
+    f.setReply(reply);
+    button.focus(); button.listeners.click(); await flush();
+    assert.equal(f.doc.activeElement, button);
+    assert.equal(button.disabled, false);
+    assert.equal(f.$('mwResult').hidden, true);
+    assert.match(f.$('mwError').textContent, /can be reopened/);
+    assert.equal(f.interactions.size, 0);
+  }
+});
+
+test('wide layout, programmatic loads and passive refresh do not move focus to saved results', async () => {
+  const desktop = fixture({ narrow: false }), [button] = await savedHistory(desktop, saved());
+  desktop.setReply(() => saved());
+  button.focus(); button.listeners.click(); await flush();
+  assert.equal(desktop.scrolls.length, 0);
+
+  const f = fixture();
+  await savedHistory(f, saved()); f.setReply(() => saved());
+  await f.mounted.load('run-test');
+  const tenant = f.$('mwTenant');
+  tenant.value = 'tenant-being-edited';
+  tenant.focus();
+  f.setReply(path => path === '/api/runs' ? [saved()] : [{ definition: { id: 'customer-exports', version: 1, source_id: 'exports-db' } }]);
+  const refresh = f.mounted.refresh();
+  assert.equal(f.$('mwFields').disabled, false);
+  assert.equal(f.$('mwRun').disabled, true);
+  await refresh;
+  assert.equal(f.$('mwRun').disabled, false);
+  assert.equal(f.doc.activeElement, tenant);
+  assert.equal(tenant.value, 'tenant-being-edited');
+  assert.equal(f.scrolls.length, 0);
+});
 test('UTC input does not depend on local timezone and rejects normalized invalid dates', () => {
   const f = fixture(); assert.equal(f.api.utc('2026-10-11T12:00'), '2026-10-11T12:00:00.000Z');
   for (const value of ['2026-02-30T12:00', '', '2026-10-11T12:00Z', '2026-10-11T24:00']) assert.throws(() => f.api.utc(value));
