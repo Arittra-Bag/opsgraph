@@ -644,7 +644,7 @@ def local_mcp_integration(
     """Return the canonical local endpoint when this backend has MCP enabled."""
     origin = loopback_origin(request)
     url = f"{origin}{MCP_PATH}" if runtime.settings.mcp_enabled and origin else None
-    return MCPIntegrationStatus(enabled=url is not None, url=url)
+    return MCPIntegrationStatus(enabled=runtime.settings.mcp_enabled, url=url)
 
 
 @app.get("/api/sources")

@@ -720,11 +720,12 @@ asyncio.run(main())` : '';
     const field = $(selector);
     const value = field.value;
     const epoch = state.authEpoch;
+    const token = state.mcpToken;
     if ($('#mcpSetup').hidden || !value) return;
     let message = copied;
     try { await navigator.clipboard.writeText(value); }
     catch { message = 'Clipboard access failed. Select and copy the text above.'; }
-    if (epoch === state.authEpoch && state.activeView === 'settings' && field.value === value) $('#mcpCopyStatus').textContent = message;
+    if (epoch === state.authEpoch && token === state.mcpToken && state.activeView === 'settings' && field.value === value) $('#mcpCopyStatus').textContent = message;
   }
   async function loadWorkspace() {
     const epoch = state.authEpoch;

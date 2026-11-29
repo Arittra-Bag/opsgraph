@@ -58,6 +58,29 @@ test('MCP does not offer setup for disabled, remote, or noncanonical endpoints',
   }
 });
 
+test('enabled MCP without a canonical address explains how to open the local dashboard', async () => {
+  const f = fixture();
+  f.context.api = async () => ({ enabled: true, url: null });
+  await f.context.loadMcpIntegration();
+  assert.match(f.$('#mcpStatus').textContent, /^Enabled.*127\.0\.0\.1/);
+  assert.equal(f.$('#mcpSetup').hidden, true);
+});
+
+test('a clipboard completion from an earlier Settings visit does not announce again', async () => {
+  const f = fixture();
+  await f.context.loadMcpIntegration();
+  let finishCopy;
+  f.context.navigator.clipboard.writeText = () => new Promise(resolve => { finishCopy = resolve; });
+  const oldCopy = f.context.copyMcpField('#mcpUrl', 'Local MCP URL copied.');
+  f.state.activeView = 'sources';
+  f.state.activeView = 'settings';
+  await f.context.loadMcpIntegration();
+  finishCopy();
+  await oldCopy;
+  assert.equal(f.$('#mcpUrl').value, canonicalUrl);
+  assert.equal(f.$('#mcpCopyStatus').textContent, '');
+});
+
 test('a late local MCP status cannot expose setup after disconnect or replace newer status', async () => {
   const f = fixture();
   let respond;

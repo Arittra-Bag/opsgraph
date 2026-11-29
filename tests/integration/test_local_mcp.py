@@ -138,7 +138,7 @@ def test_canonical_url_auth_origin_and_protocol(enabled_app):
             headers = {**exact, "Host": host, "X-Forwarded-Host": enabled_app[7:]}
             assert client.post("/mcp", json=INIT, headers=headers).status_code == 403
             assert client.get("/api/integrations/mcp", headers=headers).json() == {
-                "enabled": False,
+                "enabled": True,
                 "url": None,
             }
         for origin in ("null", "http://example.invalid", "http://127.0.0.1:1"):
