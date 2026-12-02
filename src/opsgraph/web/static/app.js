@@ -1239,18 +1239,21 @@ asyncio.run(main())` : '';
   async function openRun(id, { restore = false, navigationGuard = () => true } = {}) {
     if (!navigationGuard()) return;
     if (!restore) state.navigationEpoch = (state.navigationEpoch || 0) + 1;
+    const navigationEpoch = state.navigationEpoch;
+    const currentNavigation = () => state.navigationEpoch === navigationEpoch && navigationGuard();
     const selectionFocus = viewState.focusBookmark(document);
     if (state.activeDrawer?.id === 'reportDrawer') closeDrawer(false);
-    stopStream(); const token = state.streamToken; notice('#composerError'); notice('#globalError');
+    let token = state.streamToken; notice('#composerError'); notice('#globalError');
     try {
       id = runId(id);
       const run = await api(`/api/runs/${encodeURIComponent(id)}`);
-      if (token !== state.streamToken || !navigationGuard()) return;
+      if (token !== state.streamToken || !currentNavigation()) return;
+      stopStream(); token = state.streamToken;
       $('#activityLog').replaceChildren(); state.lastEventId = 0; state.lastEvent = null; state.runEvents = []; state.runEventsLoaded = false; $('#evidencePanel').hidden = true; $('#toggleEvidence').setAttribute('aria-expanded', 'false'); $('#investigationQuestion').value = ''; $('#composerScopeDetails').open = false; renderRun(run); if (!restore) showView('investigations', false); void streamRun(id, token);
-      try { await loadConversation(run, token); } catch (error) { if (token === state.streamToken && navigationGuard()) notice('#globalError', `Conversation history could not load: ${error.message}. Select this investigation again to retry. The selected turn remains available.`); }
-      if (token === state.streamToken && navigationGuard() && state.run?.id === id &&
+      try { await loadConversation(run, token); } catch (error) { if (token === state.streamToken && currentNavigation()) notice('#globalError', `Conversation history could not load: ${error.message}. Select this investigation again to retry. The selected turn remains available.`); }
+      if (token === state.streamToken && currentNavigation() && state.run?.id === id &&
           (document.activeElement === document.body || document.activeElement === viewState.focusTarget(selectionFocus, document))) positionSelectedTurn();
-    } catch (error) { if (token === state.streamToken && navigationGuard()) notice('#globalError', error.message); }
+    } catch (error) { if (token === state.streamToken && currentNavigation()) notice('#globalError', error.message); }
   }
   function addEvent(event) {
     const item = document.createElement('li'); const time = document.createElement('time');

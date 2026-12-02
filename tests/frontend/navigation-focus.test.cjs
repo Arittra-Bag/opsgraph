@@ -155,3 +155,30 @@ test('primary navigation writes only view names, ignores repeats, and restores h
   }
   assert.equal(f.state.navigationEpoch, 4);
 });
+
+test('Back supersedes pending saved evidence without replacing the forward entry', async () => {
+  const f = fixture();
+  const entries = [{ view: 'sources' }, { view: 'work-outcomes' }];
+  const fwd = entries[1];
+  const nodes = entries.map(({ view }) => ({ dataset: { view }, classList: { toggle() {} }, setAttribute() {}, removeAttribute() {} }));
+  f.context.$$ = selector => selector === '.nav-item' ? nodes : [];
+  f.context.history = { state: fwd, pushState() { assert.fail('A stale selection must never push a view'); } };
+  f.context.closeDrawer = () => {};
+  f.context.notice = () => {};
+  f.context.runId = id => id;
+  f.context.stopStream = () => assert.fail('A superseded selection must leave the current stream alone');
+  f.state.navigationEpoch = 0;
+  f.state.updateViewHistory = f.context.updateViewHistory;
+  let resolveRun;
+  f.context.api = () => new Promise(resolve => { resolveRun = resolve; });
+  vm.runInContext(source.slice(source.indexOf('  async function openRun('), source.indexOf('  function addEvent(')), f.context);
+  const selection = f.context.openRun('saved-audit');
+  f.context.history.state = entries[0];
+  f.context.restoreHistoryView(entries[0]);
+  resolveRun({ id: 'saved-audit' });
+  await selection;
+  assert.equal(f.state.activeView, 'sources');
+  f.context.history.state = fwd;
+  f.context.restoreHistoryView(fwd);
+  assert.equal(f.state.activeView, 'work-outcomes');
+});
