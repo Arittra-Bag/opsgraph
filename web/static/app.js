@@ -855,7 +855,7 @@ asyncio.run(main())` : '';
     state.authEpoch++; state.skillEditToken++; state.hostingToken++; state.hostingGuides = []; state.savedConnection = null; renderSavedConnection(); $('#tableChoices').replaceChildren(); $('#tableDiscovery').hidden = true; resetReport(); sourceDiagnostic(); renderHostingGuide(); stopStream(); sessionStorage.removeItem('opsgraph.workspaceKey'); sessionStorage.removeItem('opsgraph.selectedRun');
     state.authenticated = false; state.workspaceLoading = false; clearProviderVerification(); state.providerTestToken++; state.providerBusy = false; state.providerConfiguration = null; state.providerDirty = false; state.sourceDirty = false; state.sourceEditingId = null; $('#providerForm').reset(); $('#providerSaveStatus').textContent = 'Connect your workspace to configure a model.'; notice('#providerSaveError'); state.sources = []; state.skills = []; state.runs = []; state.conversations = []; state.conversation = null; state.run = null; state.runEvents = []; state.runEventsLoaded = false; state.policy = null; state.lastEvent = null; state.sourceSetupToken++; state.pending = null; state.savedSkill = null; $('#skillForm').reset(); $('#workflowBuilder').reset(); state.workflowBuildToken++; $('#workflowStatus').textContent = ''; $('#buildWorkflow').disabled = false; $('#skillStatus').textContent = ''; $('#publishSkill').disabled = true;
     renderMcpIntegration('Connect your workspace to check integration status.');
-    $('#workspaceKey').value = ''; $('#caseList').replaceChildren(); $('#findingGrid').replaceChildren(); $('#evidenceDetail').replaceChildren(); $('#activityLog').replaceChildren(); $('#runWorkspace').hidden = true; $('#onboarding').hidden = false;
+    $('#workspaceKey').value = ''; $('#caseList').replaceChildren(); $('#findingGrid').replaceChildren(); delete $('#findingGrid').dataset.snapshot; $('#evidenceDetail').replaceChildren(); $('#activityLog').replaceChildren(); $('#runWorkspace').hidden = true; $('#onboarding').hidden = false;
     $('#investigationSource').innerHTML = '<option value="">Connect a source first</option>'; $('#investigationSkill').innerHTML = '<option value="">General read-only</option>';
     $('#investigationQuestion').value = ''; $('#sourceCatalog').textContent = 'Connect workspace to load sources.'; $('#skillCatalog').textContent = 'Connect workspace to load playbooks.';
     $('#policySummary').textContent = 'Connect workspace to load policy.'; $('#policyDetails').textContent = 'Connect workspace to load policy.'; $('#auditDetails').textContent = 'Connect workspace to load audit records.'; $('#providerConfig').textContent = 'Connect workspace to read configuration.';
@@ -1141,9 +1141,37 @@ asyncio.run(main())` : '';
     $('#conclusionCard .eyebrow').textContent = outcomeAudit ? 'Export check · inspect saved records' : 'Model overview · unverified interpretation';
     $('#conclusionTitle').textContent = outcomeAudit ? window.OpsGraphWorkOutcomes.readable(answer?.summary) : answer?.summary || '';
     $('#limitations').innerHTML = (answer?.limitations || []).map(limit => `<li>${esc(outcomeAudit ? window.OpsGraphWorkOutcomes.readable(limit) : limit)}</li>`).join('') || (outcomeAudit ? (answer ? '<li>No additional limitation recorded. This does not establish completeness.</li>' : '<li>No completed export calculation was recorded. Inspect retained captures as partial evidence.</li>') : (answer ? '<li>No additional limitation recorded by the model. This does not establish completeness.</li>' : '<li>No completed model assessment was recorded. Inspect retained captures as partial evidence.</li>'));
-    const expandedFindingDetails = new Set([...($('#findingGrid').querySelectorAll?.('details[open] > summary[data-focus-key]') || [])].map(node => node.dataset.focusKey));
+    renderFindings(run, answer, outcomeAudit);
+    $('#evidenceSection').hidden = !(run.evidence || []).length;
+    $('#toggleEvidence').dataset.count = String((run.evidence || []).length);
+    $('#toggleEvidence').textContent = `${$('#evidencePanel').hidden ? 'Show' : 'Hide'} captured records (${(run.evidence || []).length})`;
+    $('#captureStatus').textContent = viewState.captureStatus(run);
+    $('#evidenceReferenceHelp').textContent = outcomeAudit ? 'References identify the saved records used in this calculation. They do not prove that the rules are correct or explain what caused a problem.' : 'References identify what the model cited. They do not independently establish semantic support or causality.';
+    $('#evidenceLedger').innerHTML = (run.evidence || []).map((item, index) => `<button class="evidence-reference" data-evidence="${index}" data-focus-key="capture:${esc(run.id)}:${esc(item.provenance?.capture_id || item.evidence_hash || index)}"><b>${esc(item.purpose || `Capture ${index + 1}`)}</b><span>${run.status === 'completed' ? 'Recorded capture' : 'Partial evidence'} · ${esc(item.provenance?.source_id || run.source_id)} · collected ${esc(stamp(item.provenance?.finished_at || item.created_at))} · ${(item.rows || []).length} rows${item.truncated ? ' · truncated' : ''}</span></button>`).join('');
+    if (terminal(run.status)) $('#streamState').textContent = `Saved ${run.status} state · updated ${stamp(run.updated_at)}.`;
+    const option = [...$('#investigationSource').options].find(item => item.value === run.source_id);
+    if (!option) $('#investigationSource').insertAdjacentHTML('beforeend', `<option value="${esc(run.source_id)}">${esc(run.source_id)}</option>`);
+    $('#investigationSource').value = run.source_id; $('#investigationSkill').value = run.skill_id === 'generic-readonly' ? '' : run.skill_id || '';
+    const existing = state.runs.findIndex(item => item.id === run.id);
+    if (existing < 0) state.runs.unshift(run); else state.runs[existing] = run;
+    const card = (state.conversations || []).find(item => item.id === run.conversation_id);
+    if (card && (!card.updated_at || run.updated_at >= card.updated_at)) { card.status = run.status; card.updated_at = run.updated_at; card.latest_run_id = run.id; }
+    renderHistory(); readiness();
+    if (!state.activeDrawer && bookmark.node && !bookmark.node.isConnected) viewState.focusTarget(bookmark, document)?.focus({ preventScroll: true });
+  }
+  function renderFindings(run, answer, outcomeAudit) {
+    const grid = $('#findingGrid');
+    // Saved captures are immutable. An equivalent stream snapshot must not
+    // replace details that the operator is reading or interacting with.
+    const snapshot = JSON.stringify([
+      run.id, run.source_id, run.status, outcomeAudit, answer?.findings,
+      (run.evidence || []).map(item => [item.evidence_hash, item.provenance?.capture_id, item.created_at]),
+    ]);
+    if (grid.dataset.snapshot === snapshot) return;
+    grid.dataset.snapshot = snapshot;
+    const expandedFindingDetails = new Set([...(grid.querySelectorAll?.('details[open] > summary[data-focus-key]') || [])].map(node => node.dataset.focusKey));
     const classes = new Set(['supported', 'possible', 'unknown', 'contradictory']);
-    $('#findingGrid').innerHTML = (answer?.findings || []).map((finding, index) => {
+    grid.innerHTML = (answer?.findings || []).map((finding, index) => {
       const classification = classes.has(finding.classification) ? finding.classification : 'unknown';
       const referenceCount = (finding.evidence_ids || []).length;
       const label = { supported: 'Recorded observation', possible: 'Possible explanation', unknown: 'Not established', contradictory: 'Conflicts with records' }[classification];
@@ -1165,22 +1193,6 @@ asyncio.run(main())` : '';
         ${referenceCount ? records : ''}
       </article>`;
     }).join('');
-    $('#evidenceSection').hidden = !(run.evidence || []).length;
-    $('#toggleEvidence').dataset.count = String((run.evidence || []).length);
-    $('#toggleEvidence').textContent = `${$('#evidencePanel').hidden ? 'Show' : 'Hide'} captured records (${(run.evidence || []).length})`;
-    $('#captureStatus').textContent = viewState.captureStatus(run);
-    $('#evidenceReferenceHelp').textContent = outcomeAudit ? 'References identify the saved records used in this calculation. They do not prove that the rules are correct or explain what caused a problem.' : 'References identify what the model cited. They do not independently establish semantic support or causality.';
-    $('#evidenceLedger').innerHTML = (run.evidence || []).map((item, index) => `<button class="evidence-reference" data-evidence="${index}" data-focus-key="capture:${esc(run.id)}:${esc(item.provenance?.capture_id || item.evidence_hash || index)}"><b>${esc(item.purpose || `Capture ${index + 1}`)}</b><span>${run.status === 'completed' ? 'Recorded capture' : 'Partial evidence'} · ${esc(item.provenance?.source_id || run.source_id)} · collected ${esc(stamp(item.provenance?.finished_at || item.created_at))} · ${(item.rows || []).length} rows${item.truncated ? ' · truncated' : ''}</span></button>`).join('');
-    if (terminal(run.status)) $('#streamState').textContent = `Saved ${run.status} state · updated ${stamp(run.updated_at)}.`;
-    const option = [...$('#investigationSource').options].find(item => item.value === run.source_id);
-    if (!option) $('#investigationSource').insertAdjacentHTML('beforeend', `<option value="${esc(run.source_id)}">${esc(run.source_id)}</option>`);
-    $('#investigationSource').value = run.source_id; $('#investigationSkill').value = run.skill_id === 'generic-readonly' ? '' : run.skill_id || '';
-    const existing = state.runs.findIndex(item => item.id === run.id);
-    if (existing < 0) state.runs.unshift(run); else state.runs[existing] = run;
-    const card = (state.conversations || []).find(item => item.id === run.conversation_id);
-    if (card && (!card.updated_at || run.updated_at >= card.updated_at)) { card.status = run.status; card.updated_at = run.updated_at; card.latest_run_id = run.id; }
-    renderHistory(); readiness();
-    if (!state.activeDrawer && bookmark.node && !bookmark.node.isConnected) viewState.focusTarget(bookmark, document)?.focus({ preventScroll: true });
   }
   function renderConversationTitle() {
     const saved = state.conversation?.id === state.run?.conversation_id ? state.conversation : (state.conversations || []).find(item => item.id === state.run?.conversation_id);

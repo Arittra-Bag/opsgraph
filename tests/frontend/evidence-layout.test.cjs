@@ -48,3 +48,19 @@ test('referenced evidence keeps limitations and missing references, and expands 
   assert.match(open, /finding-capture" open/);
   for (const value of ['Captured totals', 'Effective query row limit', 'SELECT count', 'Captured rows', '<td>12</td>']) assert.ok(open.includes(value));
 });
+
+test('equivalent saved stream snapshots retain the existing finding disclosure DOM', () => {
+  let renders = 0;
+  const grid = { dataset: {}, set innerHTML(value) { renders++; } };
+  const context = vm.createContext({
+    $: () => grid, esc: String, viewState: { classificationExplanation: () => 'Recorded' },
+  });
+  vm.runInContext(source.slice(source.indexOf('  function renderFindings('), source.indexOf('  function renderConversationTitle(')), context);
+  const run = { id: 'saved', status: 'completed', evidence: [{ evidence_hash: 'capture' }] };
+  const answer = { findings: [{ claim: 'An observed value', classification: 'supported' }] };
+  context.renderFindings(run, answer, false);
+  context.renderFindings(structuredClone(run), structuredClone(answer), false);
+  assert.equal(renders, 1);
+  context.renderFindings({ ...run, status: 'interrupted' }, answer, false);
+  assert.equal(renders, 2);
+});
