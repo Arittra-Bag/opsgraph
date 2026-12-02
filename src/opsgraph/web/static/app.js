@@ -19,7 +19,7 @@
     anthropic: { endpoint: '', fixed: true },
     custom_openai: { endpoint: '' },
   };
-  const state = { authenticated: false, sources: [], skills: [], runs: [], conversations: [], conversation: null, conversationToken: 0, run: null, runEvents: [], runEventsLoaded: false, policy: null, lastEvent: null, busy: false, modelTested: false, providerBusy: false, providerDirty: false, providerConfiguration: null, workflowBuildToken: 0, providerTestToken: 0, sourceDirty: false, sourceEditingId: null, stream: null, streamToken: 0, lastEventId: 0, pending: null, activeDrawer: null, returnFocus: null, savedSkill: null, skillEditToken: 0, authEpoch: 0, navigationEpoch: 0, sourceSetupToken: 0, roleGuideToken: 0, hostingGuides: [], hostingDefault: 'self_hosted', hostingToken: 0, reportToken: 0, report: null, reportRunId: null };
+  const state = { authenticated: false, activeView: 'investigations', sources: [], skills: [], runs: [], conversations: [], conversation: null, conversationToken: 0, run: null, runEvents: [], runEventsLoaded: false, policy: null, lastEvent: null, busy: false, modelTested: false, providerBusy: false, providerDirty: false, providerConfiguration: null, workflowBuildToken: 0, providerTestToken: 0, sourceDirty: false, sourceEditingId: null, stream: null, streamToken: 0, lastEventId: 0, pending: null, activeDrawer: null, returnFocus: null, savedSkill: null, skillEditToken: 0, authEpoch: 0, navigationEpoch: 0, sourceSetupToken: 0, roleGuideToken: 0, hostingGuides: [], hostingDefault: 'self_hosted', hostingToken: 0, reportToken: 0, report: null, reportRunId: null };
   const key = () => { const value = sessionStorage.getItem('opsgraph.workspaceKey'); return validWorkspaceKey(value) ? value : ''; };
   state.sourceWizard = window.OpsGraphSourceSetup?.mount({
     document, storage: sessionStorage, request: api, dirty: markSourceDirty,
@@ -105,9 +105,14 @@
     }
     return payload;
   }
-  function showView(name, focus = true) {
+  function showView(name, focus = true, historyMode = 'pushState') {
+    state.updateViewHistory?.(name, historyMode);
     workOutcomes?.viewChanged(name);
     state.activeView = name;
+    if (name === 'sources' && state.workspaceLoading) {
+      $('#addSource').disabled = true;
+      $('#addSource').textContent = 'Connecting workspace…';
+    }
     state.sourceWizard?.rememberView(name);
     $$('[data-view-panel]').forEach(panel => { panel.hidden = panel.dataset.viewPanel !== name; panel.classList.toggle('active', !panel.hidden); });
     $$('.nav-item').forEach(button => { const active = button.dataset.view === name; button.classList.toggle('active', active); active ? button.setAttribute('aria-current', 'page') : button.removeAttribute('aria-current'); });
@@ -117,7 +122,21 @@
         : $(`[data-view-panel="${name}"] h1`);
       heading?.setAttribute('tabindex', '-1'); heading?.focus({ preventScroll: true });
     }
-    if (state.authenticated) refreshView(name);
+    if (state.authenticated && !state.workspaceLoading) refreshView(name);
+  }
+  function historyView(entry) {
+    return $$('.nav-item').find(item => item.dataset.view === entry?.view)?.dataset.view;
+  }
+  function updateViewHistory(name, mode) {
+    if (historyView(history.state) !== name) history[mode]({ view: name }, '');
+  }
+  function restoreHistoryView(entry) {
+    state.navigationEpoch++;
+    closeDrawer(false);
+    const name = historyView(entry) || 'investigations';
+    showView(name, true, 'replaceState');
+    const heading = document.activeElement;
+    if (heading && heading !== document.body) heading.scrollIntoView({ block: 'nearest', behavior: 'instant' });
   }
   function refreshView(name) {
     const epoch = state.authEpoch;
@@ -133,6 +152,7 @@
   function openDrawer(id, trigger) {
     if (state.activeDrawer) closeDrawer(false);
     state.activeDrawer = document.getElementById(id);
+    if (id === 'credentialDrawer') $('#credentialSourceSetup').hidden = true;
     state.returnFocus = trigger?.node ? trigger : { node: trigger || document.activeElement, key: (trigger || document.activeElement)?.dataset?.focusKey || null };
     if (state.activeDrawer.tagName === 'DIALOG') state.activeDrawer.setAttribute('open', '');
     state.activeDrawer.classList.add('open'); state.activeDrawer.setAttribute('aria-hidden', 'false');
@@ -143,6 +163,7 @@
   function closeDrawer(restore = true) {
     if (!state.activeDrawer) return;
     if (state.activeDrawer.id === 'reportDrawer') resetReport();
+    if (state.activeDrawer.id === 'credentialDrawer') state.sourceSetupAfterConnect = null;
     if (state.activeDrawer.tagName === 'DIALOG') state.activeDrawer.removeAttribute('open');
     state.activeDrawer.classList.remove('open'); state.activeDrawer.setAttribute('aria-hidden', 'true');
     $('#drawerBackdrop').hidden = true; $$('.app-shell, .trust-bar, .skip-link').forEach(node => { node.inert = false; });
@@ -181,6 +202,8 @@
     const selectedVerified = sourceReadinessPassed(selectedSource) && !sourceHasUnsavedEdits;
     const modelReady = state.modelTested && !state.providerDirty;
     const conversationalQuestion = isConversationQuestion($('#investigationQuestion').value);
+    $('#addSource').disabled = Boolean(state.workspaceLoading);
+    $('#addSource').textContent = state.workspaceLoading ? 'Connecting workspace…' : 'Add source';
     $('#openCredential').textContent = state.authenticated ? 'Workspace connected' : 'Connect workspace';
     if ($('#credentialConnected')) $('#credentialConnected').hidden = !state.authenticated;
     if ($('#credentialForm')) $('#credentialForm').hidden = state.authenticated;
@@ -188,17 +211,20 @@
     $('#sourceReadiness').textContent = ready.length ? `${ready.length} inspected PostgreSQL source${ready.length === 1 ? '' : 's'}.` : state.savedConnection ? 'Your database connection is saved. Choose its tables and check access.' : 'Configure and inspect an approved read-only source.';
     $('#modelReadiness').textContent = modelReady ? 'A recent model connection check passed on this backend.' : state.providerDirty ? 'Save and test the edited model configuration.' : state.providerConfiguration ? `${state.providerConfiguration.provider} / ${state.providerConfiguration.model} is saved. Run a real connection check.` : 'Run a current model connection check on this backend.';
     $('#readinessReadiness').textContent = sourceHasUnsavedEdits ? `Save and inspect the edited configuration for ${selectedSource.name || selectedSource.id}.` : selectedVerified ? `${selectedSource.name || selectedSource.id} passed a bounded no-value read.` : selectedSource ? `Run a bounded no-value read for ${selectedSource.name || selectedSource.id}.` : verified.length ? 'Select a readiness-checked source for this investigation.' : 'Approve a one-row, no-value database probe after source inspection.';
-    const completed = [state.authenticated, ready.length > 0, modelReady, selectedVerified];
+    const completed = [state.authenticated && !state.workspaceLoading, ready.length > 0, modelReady, selectedVerified];
+    const current = completed.indexOf(false);
+    const labels = ['Connect workspace', 'Inspect PostgreSQL', 'Check your model', 'Verify the path'];
     ['workspace', 'source', 'model', 'readiness'].forEach((step, index) => {
       const row = $(`#${step}Step`);
       row.classList.toggle('step-complete', completed[index]);
-      row.classList.toggle('step-current', index === completed.indexOf(false));
-      if (index === completed.indexOf(false)) row.setAttribute('aria-current', 'step'); else row.removeAttribute('aria-current');
-      const labels = ['Connect workspace', 'Inspect PostgreSQL', 'Check your model', 'Verify the path'];
+      row.classList.toggle('step-current', index === current);
+      if (index === current) row.setAttribute('aria-current', 'step'); else row.removeAttribute('aria-current');
       const prefix = completed[index] ? '✓' : String(index + 1) + '.';
       $(`#${step}StepTitle`).textContent = `${prefix} ${labels[index]}${completed[index] ? ': complete' : ''}`;
     });
-    $('#setupCredential').hidden = state.authenticated;
+    ['#setupCredential', '#setupSource', '#setupModel', '#setupReadiness'].forEach((id, index) => {
+      $(id).hidden = current !== index;
+    });
     $('#setupSource').textContent = ready.length ? 'Review source' : 'Configure source';
     $('#setupModel').textContent = modelReady ? 'Review model' : state.providerConfiguration ? 'Check saved model' : 'Configure model';
     $('#setupReadiness').textContent = selectedVerified ? 'Review readiness' : 'Run readiness check';
@@ -755,14 +781,16 @@ asyncio.run(main())` : '';
   }
   async function loadWorkspace() {
     const epoch = state.authEpoch;
-    state.authenticated = true; notice('#globalError');
+    const resumeSavedSource = !state.sourceSetupAfterConnect;
+    state.authenticated = true; state.workspaceLoading = true; notice('#globalError');
     const provider = async () => { await loadProviderConfiguration(); await loadProvider(); };
     const results = await Promise.allSettled([loadSources(), loadSkills(), provider(), loadHistory(), loadPolicy(), loadHostingGuides()]);
     if (epoch !== state.authEpoch) return;
+    state.workspaceLoading = false;
     const rejected = results.filter(item => item.status === 'rejected');
     if (rejected.some(item => item.reason.status === 401)) { state.authenticated = false; throw rejected.find(item => item.reason.status === 401).reason; }
     if (rejected.length) notice('#globalError', rejected.map(item => item.reason.message).join('\n'));
-    if (state.activeView === 'settings') void loadMcpIntegration();
+    if (state.activeView === 'settings' || state.activeView === 'audit') refreshView(state.activeView);
     // Audit loading handles its own errors and must not delay V1 connection/history.
     void workOutcomes?.connect();
     if (epoch !== state.authEpoch) return;
@@ -788,7 +816,8 @@ asyncio.run(main())` : '';
         },
       });
     }
-    if (state.savedConnection && !state.sources.length && $('#sourceSetup').hidden) sourceSetup();
+    if (state.savedConnection && !state.sources.length && $('#sourceSetup').hidden &&
+        state.activeView === 'investigations' && resumeSavedSource) sourceSetup();
   }
   async function connectWorkspace(event) {
     const restoreFocus = guardAsyncFocus($('#saveCredential'), $('#workspace'));
@@ -805,7 +834,15 @@ asyncio.run(main())` : '';
       });
       if (!response.ok) throw new Error(response.status === 401 ? 'Workspace key rejected. Use the key configured on this backend.' : `Could not connect (${response.status}). Check the backend and try again.`);
       if (epoch !== state.authEpoch) return;
-      sessionStorage.setItem('opsgraph.workspaceKey', entered); $('#workspaceKey').value = ''; await loadWorkspace(); if (epoch !== state.authEpoch) return; closeDrawer();
+      sessionStorage.setItem('opsgraph.workspaceKey', entered); $('#workspaceKey').value = ''; await loadWorkspace();
+      if (epoch !== state.authEpoch) return;
+      const continueSetup = state.sourceSetupAfterConnect;
+      const fromChecklist = state.returnFocus?.node?.id === 'setupCredential';
+      closeDrawer();
+      if (continueSetup && currentNavigation()) { continueSetup(); return; }
+      if (fromChecklist && currentNavigation()) {
+        ($('.setup-checklist [aria-current="step"] button') || $('#investigationQuestion')).focus();
+      }
       const saved = sessionStorage.getItem('opsgraph.selectedRun');
       if (saved && currentNavigation()) await openRun(saved, { restore: true, navigationGuard: currentNavigation });
     } catch (error) { notice('#credentialError', error.message); }
@@ -816,9 +853,9 @@ asyncio.run(main())` : '';
     state.sourceWizard?.reset();
     workOutcomes?.reset();
     state.authEpoch++; state.skillEditToken++; state.hostingToken++; state.hostingGuides = []; state.savedConnection = null; renderSavedConnection(); $('#tableChoices').replaceChildren(); $('#tableDiscovery').hidden = true; resetReport(); sourceDiagnostic(); renderHostingGuide(); stopStream(); sessionStorage.removeItem('opsgraph.workspaceKey'); sessionStorage.removeItem('opsgraph.selectedRun');
-    state.authenticated = false; clearProviderVerification(); state.providerTestToken++; state.providerBusy = false; state.providerConfiguration = null; state.providerDirty = false; state.sourceDirty = false; state.sourceEditingId = null; $('#providerForm').reset(); $('#providerSaveStatus').textContent = 'Connect your workspace to configure a model.'; notice('#providerSaveError'); state.sources = []; state.skills = []; state.runs = []; state.conversations = []; state.conversation = null; state.run = null; state.runEvents = []; state.runEventsLoaded = false; state.policy = null; state.lastEvent = null; state.sourceSetupToken++; state.pending = null; state.savedSkill = null; $('#skillForm').reset(); $('#workflowBuilder').reset(); state.workflowBuildToken++; $('#workflowStatus').textContent = ''; $('#buildWorkflow').disabled = false; $('#skillStatus').textContent = ''; $('#publishSkill').disabled = true;
+    state.authenticated = false; state.workspaceLoading = false; clearProviderVerification(); state.providerTestToken++; state.providerBusy = false; state.providerConfiguration = null; state.providerDirty = false; state.sourceDirty = false; state.sourceEditingId = null; $('#providerForm').reset(); $('#providerSaveStatus').textContent = 'Connect your workspace to configure a model.'; notice('#providerSaveError'); state.sources = []; state.skills = []; state.runs = []; state.conversations = []; state.conversation = null; state.run = null; state.runEvents = []; state.runEventsLoaded = false; state.policy = null; state.lastEvent = null; state.sourceSetupToken++; state.pending = null; state.savedSkill = null; $('#skillForm').reset(); $('#workflowBuilder').reset(); state.workflowBuildToken++; $('#workflowStatus').textContent = ''; $('#buildWorkflow').disabled = false; $('#skillStatus').textContent = ''; $('#publishSkill').disabled = true;
     renderMcpIntegration('Connect your workspace to check integration status.');
-    $('#workspaceKey').value = ''; $('#caseList').replaceChildren(); $('#findingGrid').replaceChildren(); $('#evidenceDetail').replaceChildren(); $('#activityLog').replaceChildren(); $('#runWorkspace').hidden = true; $('#onboarding').hidden = false;
+    $('#workspaceKey').value = ''; $('#caseList').replaceChildren(); $('#findingGrid').replaceChildren(); delete $('#findingGrid').dataset.snapshot; $('#evidenceDetail').replaceChildren(); $('#activityLog').replaceChildren(); $('#runWorkspace').hidden = true; $('#onboarding').hidden = false;
     $('#investigationSource').innerHTML = '<option value="">Connect a source first</option>'; $('#investigationSkill').innerHTML = '<option value="">General read-only</option>';
     $('#investigationQuestion').value = ''; $('#sourceCatalog').textContent = 'Connect workspace to load sources.'; $('#skillCatalog').textContent = 'Connect workspace to load playbooks.';
     $('#policySummary').textContent = 'Connect workspace to load policy.'; $('#policyDetails').textContent = 'Connect workspace to load policy.'; $('#auditDetails').textContent = 'Connect workspace to load audit records.'; $('#providerConfig').textContent = 'Connect workspace to read configuration.';
@@ -859,6 +896,13 @@ asyncio.run(main())` : '';
       if (token !== state.sourceSetupToken || epoch !== state.authEpoch) return;
       $('#tableDiscoveryStatus').textContent = `${error.message} Retry or enter table names below.`; sourceDiagnostic(error);
     } finally { if (token === state.sourceSetupToken && epoch === state.authEpoch) $('#retryTableDiscovery').disabled = false; }
+  }
+  function requestSourceSetup(trigger, source = null) {
+    if (state.workspaceLoading) return;
+    if (state.authenticated) { sourceSetup(source); return; }
+    openDrawer('credentialDrawer', trigger);
+    state.sourceSetupAfterConnect = () => sourceSetup(source);
+    $('#credentialSourceSetup').hidden = false;
   }
   function sourceSetup(source = null) {
     const token = ++state.sourceSetupToken;
@@ -1097,14 +1141,7 @@ asyncio.run(main())` : '';
     $('#conclusionCard .eyebrow').textContent = outcomeAudit ? 'Export check · inspect saved records' : 'Model overview · unverified interpretation';
     $('#conclusionTitle').textContent = outcomeAudit ? window.OpsGraphWorkOutcomes.readable(answer?.summary) : answer?.summary || '';
     $('#limitations').innerHTML = (answer?.limitations || []).map(limit => `<li>${esc(outcomeAudit ? window.OpsGraphWorkOutcomes.readable(limit) : limit)}</li>`).join('') || (outcomeAudit ? (answer ? '<li>No additional limitation recorded. This does not establish completeness.</li>' : '<li>No completed export calculation was recorded. Inspect retained captures as partial evidence.</li>') : (answer ? '<li>No additional limitation recorded by the model. This does not establish completeness.</li>' : '<li>No completed model assessment was recorded. Inspect retained captures as partial evidence.</li>'));
-    const expandedClassifications = new Set([...($('#findingGrid').querySelectorAll?.('.classification-detail[open] > summary') || [])].map(node => node.dataset.focusKey));
-    const classes = new Set(['supported', 'possible', 'unknown', 'contradictory']);
-    $('#findingGrid').innerHTML = (answer?.findings || []).map((finding, index) => {
-      const classification = classes.has(finding.classification) ? finding.classification : 'unknown';
-      const referenceCount = (finding.evidence_ids || []).length;
-      const label = { supported: 'Recorded observation', possible: 'Possible explanation', unknown: 'Not established', contradictory: 'Conflicts with records' }[classification];
-      return `<article class="finding"><div class="finding-head"><span class="classification ${classification}">${esc(label)} · ${outcomeAudit ? 'APPLICATION CALCULATION' : 'MODEL ASSESSMENT'}</span><small>${referenceCount} ${referenceCount === 1 ? 'reference' : 'references'}</small></div><h3>${esc(outcomeAudit ? window.OpsGraphWorkOutcomes.readable(finding.claim) : finding.claim)}</h3><details class="classification-detail"${expandedClassifications.has(`classification:${run.id}:${index}`) ? ' open' : ''}><summary data-focus-key="classification:${esc(run.id)}:${index}">About this classification</summary><p class="helper">${outcomeAudit ? 'Calculated from saved database records using reviewed export rules. OpsGraph cannot verify the rules or the source’s data-completeness guarantee.' : `${esc(viewState.classificationExplanation(classification))} Review the captured rows; classification is not independently verified.`}</p></details>${referenceCount ? `<button class="citation-button" data-finding="${index}" data-focus-key="finding:${esc(run.id)}:${index}"><svg class="ui-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="/assets/static/icons.svg#file-search"></use></svg>Inspect referenced evidence</button>` : '<p>No referenced evidence. Treat this claim as unsupported.</p>'}</article>`;
-    }).join('');
+    renderFindings(run, answer, outcomeAudit);
     $('#evidenceSection').hidden = !(run.evidence || []).length;
     $('#toggleEvidence').dataset.count = String((run.evidence || []).length);
     $('#toggleEvidence').textContent = `${$('#evidencePanel').hidden ? 'Show' : 'Hide'} captured records (${(run.evidence || []).length})`;
@@ -1121,6 +1158,41 @@ asyncio.run(main())` : '';
     if (card && (!card.updated_at || run.updated_at >= card.updated_at)) { card.status = run.status; card.updated_at = run.updated_at; card.latest_run_id = run.id; }
     renderHistory(); readiness();
     if (!state.activeDrawer && bookmark.node && !bookmark.node.isConnected) viewState.focusTarget(bookmark, document)?.focus({ preventScroll: true });
+  }
+  function renderFindings(run, answer, outcomeAudit) {
+    const grid = $('#findingGrid');
+    // Saved captures are immutable. An equivalent stream snapshot must not
+    // replace details that the operator is reading or interacting with.
+    const snapshot = JSON.stringify([
+      run.id, run.source_id, run.status, outcomeAudit, answer?.findings,
+      (run.evidence || []).map(item => [item.evidence_hash, item.provenance?.capture_id, item.created_at]),
+    ]);
+    if (grid.dataset.snapshot === snapshot) return;
+    grid.dataset.snapshot = snapshot;
+    const expandedFindingDetails = new Set([...(grid.querySelectorAll?.('details[open] > summary[data-focus-key]') || [])].map(node => node.dataset.focusKey));
+    const classes = new Set(['supported', 'possible', 'unknown', 'contradictory']);
+    grid.innerHTML = (answer?.findings || []).map((finding, index) => {
+      const classification = classes.has(finding.classification) ? finding.classification : 'unknown';
+      const referenceCount = (finding.evidence_ids || []).length;
+      const label = { supported: 'Recorded observation', possible: 'Possible explanation', unknown: 'Not established', contradictory: 'Conflicts with records' }[classification];
+      const classificationKey = `classification:${run.id}:${index}`;
+      const claim = outcomeAudit ? window.OpsGraphWorkOutcomes.readable(finding.claim) : finding.claim;
+      const explanation = outcomeAudit
+        ? 'Calculated from saved database records using reviewed export rules. OpsGraph cannot verify the rules or the source’s data-completeness guarantee.'
+        : `${esc(viewState.classificationExplanation(classification))} Review the captured rows; classification is not independently verified.`;
+      const records = referenceCount
+        ? findingEvidenceMarkup(finding, run, index, expandedFindingDetails)
+        : '<p>No referenced evidence. Treat this claim as unsupported.</p>';
+      return `<article class="finding${referenceCount ? ' finding-with-evidence' : ''}">
+        <div class="finding-claim">
+          <div class="finding-head"><span class="classification ${classification}">${esc(label)} · ${outcomeAudit ? 'APPLICATION CALCULATION' : 'MODEL ASSESSMENT'}</span></div>
+          <h3>${esc(claim)}</h3>
+          <details class="classification-detail"${expandedFindingDetails.has(classificationKey) ? ' open' : ''}><summary data-focus-key="${esc(classificationKey)}">About this classification</summary><p class="helper">${explanation}</p></details>
+          ${referenceCount ? '' : records}
+        </div>
+        ${referenceCount ? records : ''}
+      </article>`;
+    }).join('');
   }
   function renderConversationTitle() {
     const saved = state.conversation?.id === state.run?.conversation_id ? state.conversation : (state.conversations || []).find(item => item.id === state.run?.conversation_id);
@@ -1186,15 +1258,30 @@ asyncio.run(main())` : '';
     const item = state.run?.evidence?.[index]; if (!item) return;
     $('#evidenceDrawerTitle').textContent = item.purpose || 'Evidence capture'; $('#evidenceDetail').innerHTML = evidenceMarkup(item, state.run); openDrawer('evidenceDrawer', trigger);
   }
-  function showFinding(index, trigger) {
-    const finding = state.run?.answer?.findings?.[index]; if (!finding) return;
-    const references = finding.evidence_ids || [];
-    $('#evidenceDrawerTitle').textContent = 'Claim and referenced evidence';
-    $('#evidenceDetail').innerHTML = `<h3>${esc(state.run.configuration?.execution_kind === 'work_outcome' ? window.OpsGraphWorkOutcomes.readable(finding.claim) : finding.claim)}</h3><p class="helper">${state.run.configuration?.execution_kind === 'work_outcome' ? 'Calculated from saved totals using reviewed export rules.' : esc(viewState.classificationExplanation(finding.classification))} References below do not independently establish support, contradiction or causality.</p><p class="helper">${state.run.configuration?.execution_kind === 'work_outcome' ? 'The captured summary rows and saved calculation record retain the totals behind this finding. Inspect the query, export rules and data-completeness assumptions.' : 'A separate explanation linking this classification to particular rows was not recorded. Inspect the query, values and limitations; the application does not infer that relationship from citation membership.'}</p>` + references.map(hash => {
-      const matches = (state.run.evidence || []).map((item, itemIndex) => ({ item, itemIndex })).filter(({ item }) => item.evidence_hash === hash);
-      return matches.length ? matches.map(({ item, itemIndex }) => `<button class="evidence-reference" data-evidence="${itemIndex}"><b>${esc(item.purpose || 'Recorded capture')}</b><span>${esc(hash)} · ${esc(stamp(item.provenance?.finished_at || item.created_at))}</span></button>`).join('') : `<p class="notice error">Referenced evidence unavailable: ${esc(hash)}. Claim cannot be verified from this result.</p>`;
+  function findingEvidenceMarkup(finding, run, index, expanded) {
+    const key = `finding-evidence:${run.id}:${index}`;
+    const references = finding.evidence_ids;
+    const captures = (run.evidence || []).map((item, itemIndex) => ({ item, itemIndex }));
+    const records = references.map((hash, referenceIndex) => {
+      const matches = captures.filter(({ item }) => item.evidence_hash === hash);
+      if (!matches.length) return `<p class="notice error">Referenced evidence unavailable: ${esc(hash)}. Claim cannot be verified from this result.</p>`;
+      return matches.map(({ item, itemIndex }) => {
+        const captureKey = `${key}:${referenceIndex}:${itemIndex}`;
+        const open = expanded.has(captureKey);
+        return `<details class="finding-capture"${open ? ' open' : ''}>
+          <summary data-focus-key="${esc(captureKey)}">${esc(item.purpose || 'Recorded capture')}</summary>
+          <div data-capture-index="${itemIndex}">${open ? evidenceMarkup(item, run) : ''}</div>
+        </details>`;
+      }).join('');
     }).join('');
-    openDrawer('evidenceDrawer', trigger);
+    const application = run.configuration?.execution_kind === 'work_outcome';
+    const caveat = application
+      ? 'Inspect the summary rows, reviewed export rules and source coverage assumptions. The references do not explain what caused a problem.'
+      : 'References do not independently establish support, contradiction or causality. A separate explanation linking the classification to particular rows was not recorded.';
+    return `<details class="finding-evidence"${expanded.has(key) ? ' open' : ''}>
+      <summary data-focus-key="${esc(key)}">Referenced evidence (${references.length})</summary>
+      <p class="helper">${caveat}</p>${records}
+    </details>`;
   }
   function positionSelectedTurn() {
     if (state.activeDrawer || $('[data-view-panel="investigations"]').hidden) return;
@@ -1207,18 +1294,21 @@ asyncio.run(main())` : '';
   async function openRun(id, { restore = false, navigationGuard = () => true } = {}) {
     if (!navigationGuard()) return;
     if (!restore) state.navigationEpoch = (state.navigationEpoch || 0) + 1;
+    const navigationEpoch = state.navigationEpoch;
+    const currentNavigation = () => state.navigationEpoch === navigationEpoch && navigationGuard();
     const selectionFocus = viewState.focusBookmark(document);
     if (state.activeDrawer?.id === 'reportDrawer') closeDrawer(false);
-    stopStream(); const token = state.streamToken; notice('#composerError'); notice('#globalError');
+    let token = state.streamToken; notice('#composerError'); notice('#globalError');
     try {
       id = runId(id);
       const run = await api(`/api/runs/${encodeURIComponent(id)}`);
-      if (token !== state.streamToken || !navigationGuard()) return;
-      $('#activityLog').replaceChildren(); state.lastEventId = 0; state.lastEvent = null; state.runEvents = []; state.runEventsLoaded = false; $('#evidencePanel').hidden = true; $('#toggleEvidence').setAttribute('aria-expanded', 'false'); $('#investigationQuestion').value = ''; $('#composerScopeDetails').open = false; renderRun(run); showView('investigations', false); void streamRun(id, token);
-      try { await loadConversation(run, token); } catch (error) { if (token === state.streamToken && navigationGuard()) notice('#globalError', `Conversation history could not load: ${error.message}. Select this investigation again to retry. The selected turn remains available.`); }
-      if (token === state.streamToken && navigationGuard() && state.run?.id === id &&
+      if (token !== state.streamToken || !currentNavigation()) return;
+      stopStream(); token = state.streamToken;
+      $('#activityLog').replaceChildren(); state.lastEventId = 0; state.lastEvent = null; state.runEvents = []; state.runEventsLoaded = false; $('#evidencePanel').hidden = true; $('#toggleEvidence').setAttribute('aria-expanded', 'false'); $('#investigationQuestion').value = ''; $('#composerScopeDetails').open = false; renderRun(run); if (!restore) showView('investigations', false); void streamRun(id, token);
+      try { await loadConversation(run, token); } catch (error) { if (token === state.streamToken && currentNavigation()) notice('#globalError', `Conversation history could not load: ${error.message}. Select this investigation again to retry. The selected turn remains available.`); }
+      if (token === state.streamToken && currentNavigation() && state.run?.id === id &&
           (document.activeElement === document.body || document.activeElement === viewState.focusTarget(selectionFocus, document))) positionSelectedTurn();
-    } catch (error) { if (token === state.streamToken && navigationGuard()) notice('#globalError', error.message); }
+    } catch (error) { if (token === state.streamToken && currentNavigation()) notice('#globalError', error.message); }
   }
   function addEvent(event) {
     const item = document.createElement('li'); const time = document.createElement('time');
@@ -1263,6 +1353,8 @@ asyncio.run(main())` : '';
     event.preventDefault();
     const selectedSourceId = $('#investigationSource').value;
     const conversationalQuestion = isConversationQuestion($('#investigationQuestion').value);
+    $('#addSource').disabled = Boolean(state.workspaceLoading);
+    $('#addSource').textContent = state.workspaceLoading ? 'Connecting workspace…' : 'Add source';
     if (state.busy || (!conversationalQuestion && (state.providerDirty || !state.modelTested)) || (state.sourceDirty && state.sourceEditingId === selectedSourceId) || $('#submitRun').disabled) return;
     const restoreFocus = guardAsyncFocus($('#submitRun'), $('#currentOperation'));
     notice('#composerError'); state.busy = true; readiness();
@@ -1398,10 +1490,10 @@ asyncio.run(main())` : '';
     finally { if (epoch === state.authEpoch && token === state.workflowBuildToken) $('#buildWorkflow').disabled = false; restoreFocus(false); }
   }
   document.addEventListener('click', event => {
-    const view = event.target.closest('[data-view]'); if (view) { state.navigationEpoch = (state.navigationEpoch || 0) + 1; showView(view.dataset.view); }
+    const view = event.target.closest('[data-view]');
+    if (view) { event.preventDefault(); state.navigationEpoch++; showView(view.dataset.view); }
     const run = event.target.closest('[data-run-id]'); if (run) void openRun(run.dataset.runId);
-    const source = event.target.closest('[data-edit-source]'); if (source) { state.navigationEpoch = (state.navigationEpoch || 0) + 1; sourceSetup(state.sources.find(item => item.id === source.dataset.editSource)); }
-    const finding = event.target.closest('[data-finding]'); if (finding) showFinding(Number(finding.dataset.finding), finding);
+    const source = event.target.closest('[data-edit-source]'); if (source) { state.navigationEpoch++; requestSourceSetup(source, state.sources.find(item => item.id === source.dataset.editSource)); }
     const evidence = event.target.closest('[data-evidence]'); if (evidence) {
       const returnTarget = state.activeDrawer ? state.returnFocus : evidence;
       showEvidence(Number(evidence.dataset.evidence), returnTarget);
@@ -1417,24 +1509,29 @@ asyncio.run(main())` : '';
     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
     if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
   });
+  window.addEventListener('popstate', event => restoreHistoryView(event.state));
   $('.skip-link').addEventListener('click', event => { event.preventDefault(); showView('investigations', false); $('#workspace').focus(); });
   $('#drawerBackdrop').addEventListener('click', () => closeDrawer());
   ['#openCredential', '#setupCredential'].forEach(id => $(id).addEventListener('click', event => openDrawer('credentialDrawer', event.currentTarget)));
   $('#credentialForm').addEventListener('submit', connectWorkspace); $('#clearCredential').addEventListener('click', () => { clearWorkspace(); openDrawer('credentialDrawer', $('#openCredential')); });
   $('#retryTableDiscovery').addEventListener('click', discoverConnectionTables);
   $('#finishSavedConnection').addEventListener('click', () => {
+    if (state.workspaceLoading) return;
     state.navigationEpoch = (state.navigationEpoch || 0) + 1;
     const pending = state.pendingConnections?.find(item => item.configured && !state.sources.some(source => source.secret_ref === item.secret_ref));
     sourceSetup(); if (pending) void state.sourceWizard?.resumeConnection(pending.secret_ref);
   });
-  $('#newInvestigation').addEventListener('click', newInvestigation); $('#addSource').addEventListener('click', () => { state.navigationEpoch = (state.navigationEpoch || 0) + 1; sourceSetup(); });
+  $('#newInvestigation').addEventListener('click', newInvestigation);
+  ['#addSource', '#setupSource', '#setupReadiness'].forEach(id => $(id).addEventListener('click', event => {
+    state.navigationEpoch++;
+    requestSourceSetup(event.currentTarget, id === '#setupReadiness' ? sourceForReadinessSetup() : null);
+  }));
   $('#closeSourceSetup')?.addEventListener('click', () => {
     state.navigationEpoch = (state.navigationEpoch || 0) + 1;
     state.sourceSetupToken++; state.sourceDirty = false; state.sourceEditingId = null;
     state.sourceWizard?.reset(); state.sourceWizard?.rememberView('sources');
     $('#sourceSetup').hidden = true; readiness(); $('#sourcesTitle').focus();
   });
-  $('#setupReadiness').addEventListener('click', () => { state.navigationEpoch = (state.navigationEpoch || 0) + 1; sourceSetup(sourceForReadinessSetup()); });
   $('#sourceHosting').addEventListener('change', () => { renderHostingGuide(); markSourceDirty(); });
   $('#retryHostingGuides').addEventListener('click', loadHostingGuides);
   $('#sourceForm').addEventListener('invalid', event => { const details = event.target.closest('details'); if (details) details.open = true; }, true);
@@ -1482,6 +1579,12 @@ asyncio.run(main())` : '';
   $('#toggleHistory').addEventListener('click', () => { setHistoryHidden(true); $('#showHistory').focus(); });
   $('#showHistory').addEventListener('click', () => { setHistoryHidden(false); $('#caseSearch').focus(); });
   $('#stageDisclosure').addEventListener('toggle', () => { $('#stageDisclosure > summary').textContent = $('#stageDisclosure').open ? 'Hide recorded stages' : 'Show recorded stages'; });
+  $('#findingGrid').addEventListener('toggle', event => {
+    if (!event.target.open || !event.target.classList.contains('finding-capture')) return;
+    const capture = $('[data-capture-index]', event.target);
+    const item = state.run?.evidence?.[Number(capture.dataset.captureIndex)];
+    if (item && !capture.hasChildNodes()) capture.innerHTML = evidenceMarkup(item, state.run);
+  }, true);
   $('#toggleEvidence').addEventListener('click', () => {
     $('#evidencePanel').hidden = !$('#evidencePanel').hidden;
     const expanded = !$('#evidencePanel').hidden;
@@ -1533,13 +1636,18 @@ asyncio.run(main())` : '';
         await loadWorkspace(); if (epoch !== state.authEpoch) return;
         const selected = sessionStorage.getItem('opsgraph.selectedRun'); if (selected && currentNavigation()) await openRun(selected, { restore: true, navigationGuard: currentNavigation });
         if (navigation && epoch === state.authEpoch && currentNavigation()) {
-          showView(navigation.view, false);
+          const view = state.restoredHistoryView || navigation.view;
+          if (view !== state.activeView) showView(view, false, 'replaceState');
           const source = state.sources.find(item => item.id === navigation.sourceId);
-          if (navigation.view === 'sources' && source) sourceSetup(source);
+          if (view === 'sources' && source) sourceSetup(source);
         }
       }
       catch (error) { if (epoch !== state.authEpoch) return; notice('#globalError', error.message); readiness(); }
     }
   }
   readiness(); void loadBootstrap(); void startWorkspace();
+  state.updateViewHistory = updateViewHistory;
+  state.restoredHistoryView = historyView(history.state);
+  if (state.restoredHistoryView) showView(state.restoredHistoryView, false, 'replaceState');
+  else updateViewHistory(state.activeView, 'replaceState');
 })();

@@ -315,3 +315,27 @@ test('plain limitations and summary do not rewrite the saved calculation, answer
   assert.equal(JSON.stringify(result), original);
   assert.deepEqual(JSON.parse(f.$('mwEvidence').textContent).calculation, result.answer.work_outcome);
 });
+
+for (const action of ['stay', 'move', 'leave']) test(`new narrow audit waits for completion and respects focus intent: ${action}`, async () => {
+  const f = fixture();
+  await savedHistory(f, { ...saved(), id: 'earlier-run' }, { ...saved(), id: 'older-run' });
+  const button = f.$('mwRun');
+  for (const [id, value] of Object.entries({ mwTenant: 'tenant-a', mwStart: '2026-10-11T11:00', mwEnd: '2026-10-11T12:00', mwCutoff: '2026-10-11T12:00' })) f.$(id).value = value;
+  let response = saved(null, 'running');
+  f.setReply(() => response);
+  button.focus();
+  f.$('mwForm').listeners.submit({ preventDefault() {}, submitter: button });
+  await flush();
+  assert.equal(f.scrolls.length, 0);
+  if (action === 'move') f.$('mwRefresh').focus();
+  if (action === 'leave') f.mounted.viewChanged('settings');
+  if (action !== 'move') f.doc.activeElement = f.doc.body; // Disabled fieldset releases focus.
+  response = saved();
+  f.scheduled[0](); await flush();
+  assert.equal(f.$('mwResultTitle').textContent, 'Export audit · completed');
+  assert.equal(f.$('mwHistory').children.length, 3);
+  assert.equal(f.doc.activeElement, action === 'stay' ? f.$('mwResultTitle') : action === 'move' ? f.$('mwRefresh') : f.doc.body);
+  assert.equal(f.scrolls.length, Number(action === 'stay'));
+  if (action === 'stay') assert.equal(f.scrolls[0].options.behavior, 'instant');
+  assert.equal(f.interactions.size, 0);
+});

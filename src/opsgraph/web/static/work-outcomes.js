@@ -45,7 +45,7 @@
     const $ = id => doc.getElementById(id);
     if (!$('mwForm')) return null;
     let generation = 0, connected = false, busy = false, contracts = [], run = null, timer = null, previous = null, history = [];
-    let refreshing = false, loadingSaved = false, finishSavedFocus = null;
+    let refreshing = false, loadingSaved = false, finishResultFocus = null;
     const text = (id, value) => { $(id).textContent = value; };
     const error = (value = '') => { text('mwError', value); $('mwError').hidden = !value; };
     const current = token => connected && authenticated() && token === generation;
@@ -69,9 +69,9 @@
       $('mwCancel').disabled = !connected || run?.status === 'cancelling';
       $('mwHistory').querySelectorAll('button').forEach(node => { node.disabled = busy && !loadingSaved; });
     }
-    function leaveView() { finishSavedFocus?.(); }
+    function leaveView() { finishResultFocus?.(); }
     function viewChanged(name) { if (name !== 'work-outcomes') leaveView(); }
-    function watchSavedFocus(button) {
+    function watchResultFocus(button) {
       // Some browsers do not focus buttons on pointer activation.
       const initialFocus = doc.activeElement;
       const events = ['focusin', 'pointerdown', 'keydown', 'wheel'];
@@ -80,8 +80,8 @@
       };
       events.forEach(type => doc.addEventListener(type, cancel, true));
       doc.defaultView.addEventListener('offline', cancel);
-      finishSavedFocus = () => {
-        finishSavedFocus = null;
+      finishResultFocus = () => {
+        finishResultFocus = null;
         events.forEach(type => doc.removeEventListener(type, cancel, true));
         doc.defaultView.removeEventListener('offline', cancel);
         return [button, initialFocus, doc.body].includes(doc.activeElement);
@@ -173,10 +173,11 @@
         if (!current(token)) return;
         if (saved.id !== id) throw new Error('The backend returned a different saved audit.');
         render(saved);
-        const reveal = finishSavedFocus?.();
+        const finished = terminal(saved.status);
+        const reveal = (loadingSaved || finished) && finishResultFocus?.();
         const title = reveal && singleColumn() ? $('mwResultTitle') : null;
         if (title?.isConnected && title.getClientRects().length) title.focus({ preventScroll: true });
-        if (terminal(saved.status)) {
+        if (finished) {
           // Use this already-authorized saved response; no second read or stale refresh.
           history = [saved, ...history.filter(item => item.id !== saved.id)];
           busy = loadingSaved = false; renderHistory();
@@ -194,7 +195,7 @@
       if (!connected || (busy && !loadingSaved)) return;
       leaveView();
       loadingSaved = Boolean(button) && singleColumn();
-      if (loadingSaved) watchSavedFocus(button);
+      if (loadingSaved) watchResultFocus(button);
       const token = ++generation; busy = true; unschedule(timer); error(); clearResult(); controls();
       await poll(id, token);
     }
@@ -205,7 +206,7 @@
         const created = await request('/api/runs', { method: 'POST', body: JSON.stringify({ question: 'Which approved customer exports missed their deadline?', source_id: sourceId, work_outcome: capturedScope, ...(parent ? { parent_run_id: parent } : {}) }) });
         if (!current(token)) return;
         run = created; controls(); await poll(identifier(created.id), token);
-      } catch (failure) { if (current(token)) { busy = false; controls(); error(failure.message); } }
+      } catch (failure) { if (current(token)) { leaveView(); busy = false; controls(); error(failure.message); } }
     }
     $('mwForm').addEventListener('submit', event => {
       event.preventDefault(); if (busy || !connected) return;
@@ -214,6 +215,7 @@
         // An empty select must not accidentally select index zero.
         if ($('mwContract').value === '') throw new Error('Select reviewed export rules first.');
         const input = scope(contract, { tenant: $('mwTenant').value, start: $('mwStart').value, end: $('mwEnd').value, cutoff: $('mwCutoff').value });
+        if (singleColumn()) watchResultFocus(event.submitter || $('mwRun'));
         clearResult(); void submit(input, contract.source_id);
       } catch (failure) { error(failure.message); }
     });

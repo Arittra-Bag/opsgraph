@@ -26,3 +26,41 @@ test('legacy evidence still distinguishes absent SQL and missing canonical input
   const html = markup({ rows: [{ id: 1 }] });
   assert.match(html, /Exact SQL was not retained/); assert.match(html, /Exact canonical hash input was not retained/); assert.match(html, /Not recorded/);
 });
+
+test('referenced evidence keeps limitations and missing references, and expands the shared capture detail', () => {
+  const context = vm.createContext({
+    esc: value => String(value ?? '').replace(/</g, '&lt;'), stamp: value => value || 'Not recorded',
+    json: JSON.stringify, viewState: { captureStatus: () => 'Saved capture' },
+  });
+  vm.runInContext(source.slice(source.indexOf('  function evidenceMarkup('), source.indexOf('  function positionSelectedTurn(')), context);
+  const finding = { evidence_ids: ['missing<hash', 'captured-hash'] };
+  const run = { id: 'saved-audit', source_id: 'exports', evidence: [{
+    evidence_hash: 'captured-hash', purpose: 'Captured totals', columns: ['count'], rows: [[12]],
+    provenance: { sql: 'SELECT count(*) FROM public.export_requests', limits: { max_rows: 1 } },
+  }] };
+  const key = 'finding-evidence:saved-audit:0';
+  const closed = context.findingEvidenceMarkup(finding, run, 0, new Set());
+  assert.doesNotMatch(closed, /SELECT count/);
+  assert.match(closed, /References do not independently establish support/);
+  assert.match(closed, /Referenced evidence unavailable: missing&lt;hash/);
+  const open = context.findingEvidenceMarkup(finding, run, 0, new Set([key, key + ':1:0']));
+  assert.match(open, /finding-evidence" open/);
+  assert.match(open, /finding-capture" open/);
+  for (const value of ['Captured totals', 'Effective query row limit', 'SELECT count', 'Captured rows', '<td>12</td>']) assert.ok(open.includes(value));
+});
+
+test('equivalent saved stream snapshots retain the existing finding disclosure DOM', () => {
+  let renders = 0;
+  const grid = { dataset: {}, set innerHTML(value) { renders++; } };
+  const context = vm.createContext({
+    $: () => grid, esc: String, viewState: { classificationExplanation: () => 'Recorded' },
+  });
+  vm.runInContext(source.slice(source.indexOf('  function renderFindings('), source.indexOf('  function renderConversationTitle(')), context);
+  const run = { id: 'saved', status: 'completed', evidence: [{ evidence_hash: 'capture' }] };
+  const answer = { findings: [{ claim: 'An observed value', classification: 'supported' }] };
+  context.renderFindings(run, answer, false);
+  context.renderFindings(structuredClone(run), structuredClone(answer), false);
+  assert.equal(renders, 1);
+  context.renderFindings({ ...run, status: 'interrupted' }, answer, false);
+  assert.equal(renders, 2);
+});

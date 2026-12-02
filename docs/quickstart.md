@@ -110,6 +110,13 @@ in browser Settings override initial setup; use Settings for later model changes
 
 ## Select the actual scope
 
+The Investigations setup checklist shows the next action and tracks completed
+steps. Connect the browser to your workspace before entering a private connection
+string. If you open **Sources → Add source** in an unconnected tab, the workspace
+prompt appears first and continues setup once the key is accepted. Browser Back
+and Forward follow the primary workspace views, while saved investigations remain
+available in their history.
+
 In **Sources**, save a source using backend reference `OPSGRAPH_SOURCE_DSN` and
 explicit schema-qualified tables, such as `reporting.jobs`. The schema ceiling
 from setup can only be narrowed. Leave specialist bindings empty for the general
@@ -163,8 +170,10 @@ not a root cause. Cite the rows and explain what remains unknown.” Adapt colum
 names to your inspected schema. Do not use that example if those columns or
 meanings do not exist.
 
-Progress comes from persisted backend events. Open a finding's citation to see
-SQL, captured records, source, timestamps and limits. Compare interpretations
+Progress comes from persisted backend events. Expand a finding's **Referenced
+evidence**, then open a capture to see SQL, retained rows, source, timestamps and
+limits. The disclosure sits beside the finding on wide screens and directly
+below it on narrow screens. Compare interpretations
 against the records: SQL permission, a citation and a matching hash each check
 different things, and none proves causality. Review contradictions, missing
 records and uncertainty. Export includes sensitive evidence; share deliberately.

@@ -124,3 +124,61 @@ for (const moved of [false, true]) test(`delayed conversation selection ${moved 
   assert.equal(f.document.activeElement, f.$(moved ? '#investigationQuestion' : '#caseTitle'));
   assert.equal(Boolean(f.$('.operator-message').scrolled), !moved);
 });
+
+test('primary navigation writes only view names, ignores repeats, and restores heading focus', () => {
+  const f = fixture();
+  const entries = [{ view: 'investigations' }];
+  const context = f.context;
+  const views = ['investigations', 'sources', 'settings'].map(name => {
+    const node = f.$(`nav:${name}`);
+    node.dataset.view = name;
+    node.classList = { toggle() {} };
+    node.removeAttribute = attr => delete node.attributes[attr];
+    return node;
+  });
+  context.$$ = selector => selector === '.nav-item' ? views : [];
+  context.history = {
+    state: entries[0],
+    pushState(entry, _, url) { assert.equal(url, undefined); entries.push(entry); this.state = entry; },
+    replaceState() { assert.fail('A valid history entry should need no replacement'); },
+  };
+  context.closeDrawer = () => {};
+  f.state.navigationEpoch = 0;
+  f.state.updateViewHistory = context.updateViewHistory;
+  for (const name of ['sources', 'settings', 'settings']) context.showView(name);
+  assert.equal(JSON.stringify(entries), '[{"view":"investigations"},{"view":"sources"},{"view":"settings"}]');
+  for (const entry of [entries[1], entries[0], entries[1], entries[2]]) {
+    context.history.state = entry;
+    context.restoreHistoryView(entry);
+    assert.equal(f.document.activeElement, f.$(`[data-view-panel="${entry.view}"] h1`));
+    assert.deepEqual(views.filter(item => item.attributes['aria-current'] === 'page').map(item => item.dataset.view), [entry.view]);
+  }
+  assert.equal(f.state.navigationEpoch, 4);
+});
+
+test('Back supersedes pending saved evidence without replacing the forward entry', async () => {
+  const f = fixture();
+  const entries = [{ view: 'sources' }, { view: 'work-outcomes' }];
+  const fwd = entries[1];
+  const nodes = entries.map(({ view }) => ({ dataset: { view }, classList: { toggle() {} }, setAttribute() {}, removeAttribute() {} }));
+  f.context.$$ = selector => selector === '.nav-item' ? nodes : [];
+  f.context.history = { state: fwd, pushState() { assert.fail('A stale selection must never push a view'); } };
+  f.context.closeDrawer = () => {};
+  f.context.notice = () => {};
+  f.context.runId = id => id;
+  f.context.stopStream = () => assert.fail('A superseded selection must leave the current stream alone');
+  f.state.navigationEpoch = 0;
+  f.state.updateViewHistory = f.context.updateViewHistory;
+  let resolveRun;
+  f.context.api = () => new Promise(resolve => { resolveRun = resolve; });
+  vm.runInContext(source.slice(source.indexOf('  async function openRun('), source.indexOf('  function addEvent(')), f.context);
+  const selection = f.context.openRun('saved-audit');
+  f.context.history.state = entries[0];
+  f.context.restoreHistoryView(entries[0]);
+  resolveRun({ id: 'saved-audit' });
+  await selection;
+  assert.equal(f.state.activeView, 'sources');
+  f.context.history.state = fwd;
+  f.context.restoreHistoryView(fwd);
+  assert.equal(f.state.activeView, 'work-outcomes');
+});

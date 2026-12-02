@@ -89,3 +89,18 @@ test('connecting a workspace respects a navigation choice made during metadata l
   loading.resolve(); await connecting;
   assert.equal(f.calls.some(call => call.startsWith('open:')),false);
 });
+
+for (const stay of [true, false]) test(`Audit selected during connection refreshes only if it remains active: ${stay}`, async () => {
+  const f = fixture(), sources = deferred();
+  f.context.loadSources = () => sources.promise;
+  f.context.refreshView = name => f.calls.push(`refresh:${name}`);
+  const connection = f.context.connectWorkspace({ preventDefault() {} });
+  await flush();
+  assert.equal(f.state.workspaceLoading, true);
+  f.state.activeView = 'audit';
+  if (!stay) f.state.activeView = 'sources';
+  assert.equal(f.calls.length, 0);
+  sources.resolve();
+  await connection;
+  assert.equal(f.calls.includes('refresh:audit'), stay);
+});

@@ -150,6 +150,10 @@
       else if (this.step === 4 && this.inspectionReady) this.go(5);
     }
     async saveConnection() {
+      if (!this.authenticated()) {
+        this.message('Connect your workspace before saving a private connection.', true);
+        return;
+      }
       if (this.connectionBusy || !this.$('sourceDsn').reportValidity()) return;
       const control = this.document.activeElement === this.$('sourceDsn') ? this.$('sourceDsn') : this.$('sourceNext');
       const restoreFocus = this.guardFocus?.(control) || (() => {});

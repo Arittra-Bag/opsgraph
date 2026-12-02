@@ -198,7 +198,24 @@ main { min-width: 0; overflow: visible; }
 .finding h3 { overflow-wrap: anywhere; }
 .classification { font-size: 11px; }
 .finding-head small { font-size: 12px; }
-.finding .citation-button { display: inline-block; margin-right: 12px; }
+.finding-claim, .finding-evidence { min-width: 0; }
+.finding-evidence, .outcome-captures {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.finding-evidence > summary, .outcome-captures summary { color: var(--teal); }
+.finding-evidence summary { min-height: 44px; align-content: center; }
+.finding-evidence > .helper { margin: 10px 0; }
+.finding-capture { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--line-soft); }
+.finding-capture pre { max-width: 100%; overflow: auto; }
+.finding-capture .capture-summary { overflow-wrap: anywhere; }
+.finding-with-evidence { display: grid; gap: 14px; align-items: start; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1250px) {
+  .finding-with-evidence { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
+}
+
 .activity-panel, .evidence-section { margin-top: 22px; border-top: 1px solid var(--line); padding-top: 18px; }
 .activity-panel summary { cursor: pointer; min-height: 36px; }
 #activityLog { padding-left: 23px; font-size: 13px; color: var(--text-2); }
@@ -333,7 +350,15 @@ main { min-width: 0; overflow: visible; }
 
 /* Setup progress reflects authenticated and verified backend state. */
 .setup-checklist .step-complete b { color: #7cdbb5; }
-.setup-checklist .step-current { border-left: 3px solid var(--teal); padding-left: 12px; }
+.setup-checklist .step-current {
+  border: 1px solid #35524f;
+  border-left: 3px solid var(--teal);
+  border-radius: 8px;
+  padding: 14px;
+  background: #10201f;
+}
+.setup-checklist li:not(.step-current):not(.step-complete) b { color: var(--muted); }
+.setup-checklist li:not(.step-current):not(.step-complete) span { display: none; }
 .setup-checklist button[hidden] { display: none; }
 #providerFields { min-width: 0; border: 0; padding: 0; margin: 0; }
 #providerFields:disabled { opacity: .65; }
@@ -413,7 +438,6 @@ main { min-width: 0; overflow: visible; }
 .decision-card a { display: inline-block; margin-top: 4px; color: var(--teal); font-size: 12px; font-weight: 700; }
 .finding-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 18px 0; }
 .finding { min-height: 0; padding: 16px 0; border: 0; border-top: 1px solid var(--line-soft); border-radius: 0; background: transparent; }
-.finding .citation-button { min-height: 36px; margin-top: 12px; padding: 0 11px; border: 1px solid #35524f; border-radius: 7px; background: #10201f; color: var(--teal); font-weight: 700; }
 .limitations-section { margin-top: 18px; padding: 16px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; }
 .limitations-section h3 { margin: 0 0 10px; font-size: 15px; }
 .limitations-section ul { margin: 0; padding-left: 20px; color: var(--text-2); font-size: 13px; }
@@ -654,7 +678,7 @@ select:disabled { background-image: none; }
 
 /* Control spacing and feedback stay stable while the user presses or focuses. */
 :root { --feedback-duration: 120ms; --indicator-duration: 140ms; }
-.primary, .secondary, .finding .citation-button, .drawer-close, .icon-button,
+.primary, .secondary, .drawer-close, .icon-button,
 .history-toggle, .nav-item, .new-investigation, .run-toolbar .case-actions button {
   min-height: 44px;
 }
@@ -722,7 +746,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--teal); cursor:
   stroke-linejoin: round;
   pointer-events: none;
 }
-#primaryNav .nav-item, .icon-label, .finding .citation-button {
+#primaryNav .nav-item, .icon-label {
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -730,7 +754,6 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--teal); cursor:
 #primaryNav .nav-item { justify-content: flex-start; }
 #primaryNav .ui-icon { color: var(--muted); }
 #primaryNav .active .ui-icon { color: var(--teal); }
-.finding .citation-button { text-align: left; }
 @media (hover: hover) and (pointer: fine) {
   #primaryNav .nav-item:hover .ui-icon { color: var(--teal); }
 }
@@ -773,8 +796,22 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--teal); cursor:
 .outcome-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .outcome-table th, .outcome-table td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .outcome-history { display: block; width: 100%; text-align: left; margin: 8px 0; overflow-wrap: anywhere; }
-.outcome-result > p, .outcome-result li { overflow-wrap: anywhere; }
-.outcome-result details { margin-top: 24px; }
+.outcome-summary, .outcome-result li { overflow-wrap: anywhere; }
+.outcome-result-body { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); margin: 16px 0; }
+.outcome-summary > p:first-child { margin-top: 0; }
+.outcome-captures { min-width: 0; }
+.outcome-captures details + details { border-top: 1px solid var(--line); padding-top: 12px; }
+.outcome-follow-up { margin: 14px 0; border-top: 1px solid var(--line); padding-top: 12px; }
+.outcome-overdue_unresolved strong { color: var(--amber); }
+@media (prefers-reduced-motion: no-preference) {
+  #mwResultTitle:focus { animation: outcome-title-reveal 180ms ease-out; }
+  @keyframes outcome-title-reveal { from { background-color: var(--teal-dim); } }
+}
+.outcome-table td { font-family: ui-monospace, monospace; }
+@media (min-width: 1300px) {
+  .outcome-result-body { grid-template-columns: minmax(240px, 1fr) minmax(220px, 1fr); align-items: start; }
+  .outcome-result .outcome-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 #mwDefinition, #mwEvidence { max-height: 420px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 1100px) { .outcome-layout { grid-template-columns: 1fr; } }
 @media (max-width: 600px) { .outcome-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .outcome-count { padding: 14px; } }

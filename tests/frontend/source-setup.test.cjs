@@ -142,3 +142,16 @@ test('an inspected schema cannot be mistaken for a passing or fresh query check'
   assert.equal(sourceLabel({status:'stale',readiness:{status:'ready'}},true),'Review tables again');
   assert.equal(sourceLabel({status:'configured'}),'Setup needed');
 });
+
+test('a disconnected private save keeps the field and explains how to recover', async () => {
+  const f = fixture();
+  f.controller.authenticated = () => false;
+  const uri = 'postgresql://reader:invented@127.0.0.1/test';
+  f.node('sourceDsn').value = uri;
+  f.controller.go(2);
+  await f.controller.saveConnection();
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.controller.step, 2);
+  assert.equal(f.node('sourceDsn').value, uri);
+  assert.match(f.node('connectionSaveStatus').textContent, /Connect your workspace before saving/);
+});
