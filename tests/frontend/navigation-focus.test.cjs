@@ -124,3 +124,34 @@ for (const moved of [false, true]) test(`delayed conversation selection ${moved 
   assert.equal(f.document.activeElement, f.$(moved ? '#investigationQuestion' : '#caseTitle'));
   assert.equal(Boolean(f.$('.operator-message').scrolled), !moved);
 });
+
+test('primary navigation writes only view names, ignores repeats, and restores heading focus', () => {
+  const f = fixture();
+  const entries = [{ view: 'investigations' }];
+  const context = f.context;
+  const views = ['investigations', 'sources', 'settings'].map(name => {
+    const node = f.$(`nav:${name}`);
+    node.dataset.view = name;
+    node.classList = { toggle() {} };
+    node.removeAttribute = attr => delete node.attributes[attr];
+    return node;
+  });
+  context.$$ = selector => selector === '.nav-item' ? views : [];
+  context.history = {
+    state: entries[0],
+    pushState(entry, _, url) { assert.equal(url, undefined); entries.push(entry); this.state = entry; },
+    replaceState() { assert.fail('A valid history entry should need no replacement'); },
+  };
+  context.closeDrawer = () => {};
+  f.state.navigationEpoch = 0;
+  f.state.updateViewHistory = context.updateViewHistory;
+  for (const name of ['sources', 'settings', 'settings']) context.showView(name);
+  assert.equal(JSON.stringify(entries), '[{"view":"investigations"},{"view":"sources"},{"view":"settings"}]');
+  for (const entry of [entries[1], entries[0], entries[1], entries[2]]) {
+    context.history.state = entry;
+    context.restoreHistoryView(entry);
+    assert.equal(f.document.activeElement, f.$(`[data-view-panel="${entry.view}"] h1`));
+    assert.deepEqual(views.filter(item => item.attributes['aria-current'] === 'page').map(item => item.dataset.view), [entry.view]);
+  }
+  assert.equal(f.state.navigationEpoch, 4);
+});

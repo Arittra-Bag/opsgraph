@@ -19,7 +19,7 @@
     anthropic: { endpoint: '', fixed: true },
     custom_openai: { endpoint: '' },
   };
-  const state = { authenticated: false, sources: [], skills: [], runs: [], conversations: [], conversation: null, conversationToken: 0, run: null, runEvents: [], runEventsLoaded: false, policy: null, lastEvent: null, busy: false, modelTested: false, providerBusy: false, providerDirty: false, providerConfiguration: null, workflowBuildToken: 0, providerTestToken: 0, sourceDirty: false, sourceEditingId: null, stream: null, streamToken: 0, lastEventId: 0, pending: null, activeDrawer: null, returnFocus: null, savedSkill: null, skillEditToken: 0, authEpoch: 0, navigationEpoch: 0, sourceSetupToken: 0, roleGuideToken: 0, hostingGuides: [], hostingDefault: 'self_hosted', hostingToken: 0, reportToken: 0, report: null, reportRunId: null };
+  const state = { authenticated: false, activeView: 'investigations', sources: [], skills: [], runs: [], conversations: [], conversation: null, conversationToken: 0, run: null, runEvents: [], runEventsLoaded: false, policy: null, lastEvent: null, busy: false, modelTested: false, providerBusy: false, providerDirty: false, providerConfiguration: null, workflowBuildToken: 0, providerTestToken: 0, sourceDirty: false, sourceEditingId: null, stream: null, streamToken: 0, lastEventId: 0, pending: null, activeDrawer: null, returnFocus: null, savedSkill: null, skillEditToken: 0, authEpoch: 0, navigationEpoch: 0, sourceSetupToken: 0, roleGuideToken: 0, hostingGuides: [], hostingDefault: 'self_hosted', hostingToken: 0, reportToken: 0, report: null, reportRunId: null };
   const key = () => { const value = sessionStorage.getItem('opsgraph.workspaceKey'); return validWorkspaceKey(value) ? value : ''; };
   state.sourceWizard = window.OpsGraphSourceSetup?.mount({
     document, storage: sessionStorage, request: api, dirty: markSourceDirty,
@@ -105,7 +105,8 @@
     }
     return payload;
   }
-  function showView(name, focus = true) {
+  function showView(name, focus = true, historyMode = 'pushState') {
+    state.updateViewHistory?.(name, historyMode);
     workOutcomes?.viewChanged(name);
     state.activeView = name;
     state.sourceWizard?.rememberView(name);
@@ -118,6 +119,20 @@
       heading?.setAttribute('tabindex', '-1'); heading?.focus({ preventScroll: true });
     }
     if (state.authenticated) refreshView(name);
+  }
+  function historyView(entry) {
+    return $$('.nav-item').find(item => item.dataset.view === entry?.view)?.dataset.view;
+  }
+  function updateViewHistory(name, mode) {
+    if (historyView(history.state) !== name) history[mode]({ view: name }, '');
+  }
+  function restoreHistoryView(entry) {
+    state.navigationEpoch++;
+    closeDrawer(false);
+    const name = historyView(entry) || 'investigations';
+    showView(name, true, 'replaceState');
+    const heading = document.activeElement;
+    if (heading && heading !== document.body) heading.scrollIntoView({ block: 'nearest', behavior: 'instant' });
   }
   function refreshView(name) {
     const epoch = state.authEpoch;
@@ -133,6 +148,7 @@
   function openDrawer(id, trigger) {
     if (state.activeDrawer) closeDrawer(false);
     state.activeDrawer = document.getElementById(id);
+    if (id === 'credentialDrawer') $('#credentialSourceSetup').hidden = true;
     state.returnFocus = trigger?.node ? trigger : { node: trigger || document.activeElement, key: (trigger || document.activeElement)?.dataset?.focusKey || null };
     if (state.activeDrawer.tagName === 'DIALOG') state.activeDrawer.setAttribute('open', '');
     state.activeDrawer.classList.add('open'); state.activeDrawer.setAttribute('aria-hidden', 'false');
@@ -143,6 +159,7 @@
   function closeDrawer(restore = true) {
     if (!state.activeDrawer) return;
     if (state.activeDrawer.id === 'reportDrawer') resetReport();
+    if (state.activeDrawer.id === 'credentialDrawer') state.sourceSetupAfterConnect = null;
     if (state.activeDrawer.tagName === 'DIALOG') state.activeDrawer.removeAttribute('open');
     state.activeDrawer.classList.remove('open'); state.activeDrawer.setAttribute('aria-hidden', 'true');
     $('#drawerBackdrop').hidden = true; $$('.app-shell, .trust-bar, .skip-link').forEach(node => { node.inert = false; });
@@ -198,7 +215,10 @@
       const prefix = completed[index] ? '✓' : String(index + 1) + '.';
       $(`#${step}StepTitle`).textContent = `${prefix} ${labels[index]}${completed[index] ? ': complete' : ''}`;
     });
-    $('#setupCredential').hidden = state.authenticated;
+    const current = completed.indexOf(false);
+    ['#setupCredential', '#setupSource', '#setupModel', '#setupReadiness'].forEach((id, index) => {
+      $(id).hidden = current !== index;
+    });
     $('#setupSource').textContent = ready.length ? 'Review source' : 'Configure source';
     $('#setupModel').textContent = modelReady ? 'Review model' : state.providerConfiguration ? 'Check saved model' : 'Configure model';
     $('#setupReadiness').textContent = selectedVerified ? 'Review readiness' : 'Run readiness check';
@@ -755,10 +775,11 @@ asyncio.run(main())` : '';
   }
   async function loadWorkspace() {
     const epoch = state.authEpoch;
-    state.authenticated = true; notice('#globalError');
+    state.authenticated = true; state.workspaceLoading = true; notice('#globalError');
     const provider = async () => { await loadProviderConfiguration(); await loadProvider(); };
     const results = await Promise.allSettled([loadSources(), loadSkills(), provider(), loadHistory(), loadPolicy(), loadHostingGuides()]);
     if (epoch !== state.authEpoch) return;
+    state.workspaceLoading = false;
     const rejected = results.filter(item => item.status === 'rejected');
     if (rejected.some(item => item.reason.status === 401)) { state.authenticated = false; throw rejected.find(item => item.reason.status === 401).reason; }
     if (rejected.length) notice('#globalError', rejected.map(item => item.reason.message).join('\n'));
@@ -788,7 +809,8 @@ asyncio.run(main())` : '';
         },
       });
     }
-    if (state.savedConnection && !state.sources.length && $('#sourceSetup').hidden) sourceSetup();
+    if (state.savedConnection && !state.sources.length && $('#sourceSetup').hidden &&
+        state.activeView === 'investigations' && !state.sourceSetupAfterConnect) sourceSetup();
   }
   async function connectWorkspace(event) {
     const restoreFocus = guardAsyncFocus($('#saveCredential'), $('#workspace'));
@@ -805,7 +827,11 @@ asyncio.run(main())` : '';
       });
       if (!response.ok) throw new Error(response.status === 401 ? 'Workspace key rejected. Use the key configured on this backend.' : `Could not connect (${response.status}). Check the backend and try again.`);
       if (epoch !== state.authEpoch) return;
-      sessionStorage.setItem('opsgraph.workspaceKey', entered); $('#workspaceKey').value = ''; await loadWorkspace(); if (epoch !== state.authEpoch) return; closeDrawer();
+      sessionStorage.setItem('opsgraph.workspaceKey', entered); $('#workspaceKey').value = ''; await loadWorkspace();
+      if (epoch !== state.authEpoch) return;
+      const continueSetup = state.sourceSetupAfterConnect;
+      closeDrawer();
+      if (continueSetup && currentNavigation()) { continueSetup(); return; }
       const saved = sessionStorage.getItem('opsgraph.selectedRun');
       if (saved && currentNavigation()) await openRun(saved, { restore: true, navigationGuard: currentNavigation });
     } catch (error) { notice('#credentialError', error.message); }
@@ -816,7 +842,7 @@ asyncio.run(main())` : '';
     state.sourceWizard?.reset();
     workOutcomes?.reset();
     state.authEpoch++; state.skillEditToken++; state.hostingToken++; state.hostingGuides = []; state.savedConnection = null; renderSavedConnection(); $('#tableChoices').replaceChildren(); $('#tableDiscovery').hidden = true; resetReport(); sourceDiagnostic(); renderHostingGuide(); stopStream(); sessionStorage.removeItem('opsgraph.workspaceKey'); sessionStorage.removeItem('opsgraph.selectedRun');
-    state.authenticated = false; clearProviderVerification(); state.providerTestToken++; state.providerBusy = false; state.providerConfiguration = null; state.providerDirty = false; state.sourceDirty = false; state.sourceEditingId = null; $('#providerForm').reset(); $('#providerSaveStatus').textContent = 'Connect your workspace to configure a model.'; notice('#providerSaveError'); state.sources = []; state.skills = []; state.runs = []; state.conversations = []; state.conversation = null; state.run = null; state.runEvents = []; state.runEventsLoaded = false; state.policy = null; state.lastEvent = null; state.sourceSetupToken++; state.pending = null; state.savedSkill = null; $('#skillForm').reset(); $('#workflowBuilder').reset(); state.workflowBuildToken++; $('#workflowStatus').textContent = ''; $('#buildWorkflow').disabled = false; $('#skillStatus').textContent = ''; $('#publishSkill').disabled = true;
+    state.authenticated = false; state.workspaceLoading = false; clearProviderVerification(); state.providerTestToken++; state.providerBusy = false; state.providerConfiguration = null; state.providerDirty = false; state.sourceDirty = false; state.sourceEditingId = null; $('#providerForm').reset(); $('#providerSaveStatus').textContent = 'Connect your workspace to configure a model.'; notice('#providerSaveError'); state.sources = []; state.skills = []; state.runs = []; state.conversations = []; state.conversation = null; state.run = null; state.runEvents = []; state.runEventsLoaded = false; state.policy = null; state.lastEvent = null; state.sourceSetupToken++; state.pending = null; state.savedSkill = null; $('#skillForm').reset(); $('#workflowBuilder').reset(); state.workflowBuildToken++; $('#workflowStatus').textContent = ''; $('#buildWorkflow').disabled = false; $('#skillStatus').textContent = ''; $('#publishSkill').disabled = true;
     renderMcpIntegration('Connect your workspace to check integration status.');
     $('#workspaceKey').value = ''; $('#caseList').replaceChildren(); $('#findingGrid').replaceChildren(); $('#evidenceDetail').replaceChildren(); $('#activityLog').replaceChildren(); $('#runWorkspace').hidden = true; $('#onboarding').hidden = false;
     $('#investigationSource').innerHTML = '<option value="">Connect a source first</option>'; $('#investigationSkill').innerHTML = '<option value="">General read-only</option>';
@@ -859,6 +885,12 @@ asyncio.run(main())` : '';
       if (token !== state.sourceSetupToken || epoch !== state.authEpoch) return;
       $('#tableDiscoveryStatus').textContent = `${error.message} Retry or enter table names below.`; sourceDiagnostic(error);
     } finally { if (token === state.sourceSetupToken && epoch === state.authEpoch) $('#retryTableDiscovery').disabled = false; }
+  }
+  function requestSourceSetup(trigger, source = null) {
+    if (state.authenticated && !state.workspaceLoading) { sourceSetup(source); return; }
+    openDrawer('credentialDrawer', trigger);
+    state.sourceSetupAfterConnect = () => sourceSetup(source);
+    $('#credentialSourceSetup').hidden = false;
   }
   function sourceSetup(source = null) {
     const token = ++state.sourceSetupToken;
@@ -1214,7 +1246,7 @@ asyncio.run(main())` : '';
       id = runId(id);
       const run = await api(`/api/runs/${encodeURIComponent(id)}`);
       if (token !== state.streamToken || !navigationGuard()) return;
-      $('#activityLog').replaceChildren(); state.lastEventId = 0; state.lastEvent = null; state.runEvents = []; state.runEventsLoaded = false; $('#evidencePanel').hidden = true; $('#toggleEvidence').setAttribute('aria-expanded', 'false'); $('#investigationQuestion').value = ''; $('#composerScopeDetails').open = false; renderRun(run); showView('investigations', false); void streamRun(id, token);
+      $('#activityLog').replaceChildren(); state.lastEventId = 0; state.lastEvent = null; state.runEvents = []; state.runEventsLoaded = false; $('#evidencePanel').hidden = true; $('#toggleEvidence').setAttribute('aria-expanded', 'false'); $('#investigationQuestion').value = ''; $('#composerScopeDetails').open = false; renderRun(run); if (!restore) showView('investigations', false); void streamRun(id, token);
       try { await loadConversation(run, token); } catch (error) { if (token === state.streamToken && navigationGuard()) notice('#globalError', `Conversation history could not load: ${error.message}. Select this investigation again to retry. The selected turn remains available.`); }
       if (token === state.streamToken && navigationGuard() && state.run?.id === id &&
           (document.activeElement === document.body || document.activeElement === viewState.focusTarget(selectionFocus, document))) positionSelectedTurn();
@@ -1398,7 +1430,8 @@ asyncio.run(main())` : '';
     finally { if (epoch === state.authEpoch && token === state.workflowBuildToken) $('#buildWorkflow').disabled = false; restoreFocus(false); }
   }
   document.addEventListener('click', event => {
-    const view = event.target.closest('[data-view]'); if (view) { state.navigationEpoch = (state.navigationEpoch || 0) + 1; showView(view.dataset.view); }
+    const view = event.target.closest('[data-view]');
+    if (view) { event.preventDefault(); state.navigationEpoch++; showView(view.dataset.view); }
     const run = event.target.closest('[data-run-id]'); if (run) void openRun(run.dataset.runId);
     const source = event.target.closest('[data-edit-source]'); if (source) { state.navigationEpoch = (state.navigationEpoch || 0) + 1; sourceSetup(state.sources.find(item => item.id === source.dataset.editSource)); }
     const finding = event.target.closest('[data-finding]'); if (finding) showFinding(Number(finding.dataset.finding), finding);
@@ -1417,6 +1450,7 @@ asyncio.run(main())` : '';
     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
     if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
   });
+  window.addEventListener('popstate', event => restoreHistoryView(event.state));
   $('.skip-link').addEventListener('click', event => { event.preventDefault(); showView('investigations', false); $('#workspace').focus(); });
   $('#drawerBackdrop').addEventListener('click', () => closeDrawer());
   ['#openCredential', '#setupCredential'].forEach(id => $(id).addEventListener('click', event => openDrawer('credentialDrawer', event.currentTarget)));
@@ -1427,14 +1461,17 @@ asyncio.run(main())` : '';
     const pending = state.pendingConnections?.find(item => item.configured && !state.sources.some(source => source.secret_ref === item.secret_ref));
     sourceSetup(); if (pending) void state.sourceWizard?.resumeConnection(pending.secret_ref);
   });
-  $('#newInvestigation').addEventListener('click', newInvestigation); $('#addSource').addEventListener('click', () => { state.navigationEpoch = (state.navigationEpoch || 0) + 1; sourceSetup(); });
+  $('#newInvestigation').addEventListener('click', newInvestigation);
+  ['#addSource', '#setupSource', '#setupReadiness'].forEach(id => $(id).addEventListener('click', event => {
+    state.navigationEpoch++;
+    requestSourceSetup(event.currentTarget, id === '#setupReadiness' ? sourceForReadinessSetup() : null);
+  }));
   $('#closeSourceSetup')?.addEventListener('click', () => {
     state.navigationEpoch = (state.navigationEpoch || 0) + 1;
     state.sourceSetupToken++; state.sourceDirty = false; state.sourceEditingId = null;
     state.sourceWizard?.reset(); state.sourceWizard?.rememberView('sources');
     $('#sourceSetup').hidden = true; readiness(); $('#sourcesTitle').focus();
   });
-  $('#setupReadiness').addEventListener('click', () => { state.navigationEpoch = (state.navigationEpoch || 0) + 1; sourceSetup(sourceForReadinessSetup()); });
   $('#sourceHosting').addEventListener('change', () => { renderHostingGuide(); markSourceDirty(); });
   $('#retryHostingGuides').addEventListener('click', loadHostingGuides);
   $('#sourceForm').addEventListener('invalid', event => { const details = event.target.closest('details'); if (details) details.open = true; }, true);
@@ -1533,13 +1570,18 @@ asyncio.run(main())` : '';
         await loadWorkspace(); if (epoch !== state.authEpoch) return;
         const selected = sessionStorage.getItem('opsgraph.selectedRun'); if (selected && currentNavigation()) await openRun(selected, { restore: true, navigationGuard: currentNavigation });
         if (navigation && epoch === state.authEpoch && currentNavigation()) {
-          showView(navigation.view, false);
+          const view = state.restoredHistoryView || navigation.view;
+          showView(view, false, 'replaceState');
           const source = state.sources.find(item => item.id === navigation.sourceId);
-          if (navigation.view === 'sources' && source) sourceSetup(source);
+          if (view === 'sources' && source) sourceSetup(source);
         }
       }
       catch (error) { if (epoch !== state.authEpoch) return; notice('#globalError', error.message); readiness(); }
     }
   }
   readiness(); void loadBootstrap(); void startWorkspace();
+  state.updateViewHistory = updateViewHistory;
+  state.restoredHistoryView = historyView(history.state);
+  if (state.restoredHistoryView) showView(state.restoredHistoryView, false, 'replaceState');
+  else updateViewHistory(state.activeView, 'replaceState');
 })();
