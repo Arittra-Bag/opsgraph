@@ -109,6 +109,10 @@
     state.updateViewHistory?.(name, historyMode);
     workOutcomes?.viewChanged(name);
     state.activeView = name;
+    if (name === 'sources' && state.workspaceLoading) {
+      $('#addSource').disabled = true;
+      $('#addSource').textContent = 'Connecting workspace…';
+    }
     state.sourceWizard?.rememberView(name);
     $$('[data-view-panel]').forEach(panel => { panel.hidden = panel.dataset.viewPanel !== name; panel.classList.toggle('active', !panel.hidden); });
     $$('.nav-item').forEach(button => { const active = button.dataset.view === name; button.classList.toggle('active', active); active ? button.setAttribute('aria-current', 'page') : button.removeAttribute('aria-current'); });
@@ -118,7 +122,7 @@
         : $(`[data-view-panel="${name}"] h1`);
       heading?.setAttribute('tabindex', '-1'); heading?.focus({ preventScroll: true });
     }
-    if (state.authenticated) refreshView(name);
+    if (state.authenticated && !state.workspaceLoading) refreshView(name);
   }
   function historyView(entry) {
     return $$('.nav-item').find(item => item.dataset.view === entry?.view)?.dataset.view;
@@ -198,6 +202,8 @@
     const selectedVerified = sourceReadinessPassed(selectedSource) && !sourceHasUnsavedEdits;
     const modelReady = state.modelTested && !state.providerDirty;
     const conversationalQuestion = isConversationQuestion($('#investigationQuestion').value);
+    $('#addSource').disabled = Boolean(state.workspaceLoading);
+    $('#addSource').textContent = state.workspaceLoading ? 'Connecting workspace…' : 'Add source';
     $('#openCredential').textContent = state.authenticated ? 'Workspace connected' : 'Connect workspace';
     if ($('#credentialConnected')) $('#credentialConnected').hidden = !state.authenticated;
     if ($('#credentialForm')) $('#credentialForm').hidden = state.authenticated;
@@ -205,17 +211,17 @@
     $('#sourceReadiness').textContent = ready.length ? `${ready.length} inspected PostgreSQL source${ready.length === 1 ? '' : 's'}.` : state.savedConnection ? 'Your database connection is saved. Choose its tables and check access.' : 'Configure and inspect an approved read-only source.';
     $('#modelReadiness').textContent = modelReady ? 'A recent model connection check passed on this backend.' : state.providerDirty ? 'Save and test the edited model configuration.' : state.providerConfiguration ? `${state.providerConfiguration.provider} / ${state.providerConfiguration.model} is saved. Run a real connection check.` : 'Run a current model connection check on this backend.';
     $('#readinessReadiness').textContent = sourceHasUnsavedEdits ? `Save and inspect the edited configuration for ${selectedSource.name || selectedSource.id}.` : selectedVerified ? `${selectedSource.name || selectedSource.id} passed a bounded no-value read.` : selectedSource ? `Run a bounded no-value read for ${selectedSource.name || selectedSource.id}.` : verified.length ? 'Select a readiness-checked source for this investigation.' : 'Approve a one-row, no-value database probe after source inspection.';
-    const completed = [state.authenticated, ready.length > 0, modelReady, selectedVerified];
+    const completed = [state.authenticated && !state.workspaceLoading, ready.length > 0, modelReady, selectedVerified];
+    const current = completed.indexOf(false);
+    const labels = ['Connect workspace', 'Inspect PostgreSQL', 'Check your model', 'Verify the path'];
     ['workspace', 'source', 'model', 'readiness'].forEach((step, index) => {
       const row = $(`#${step}Step`);
       row.classList.toggle('step-complete', completed[index]);
-      row.classList.toggle('step-current', index === completed.indexOf(false));
-      if (index === completed.indexOf(false)) row.setAttribute('aria-current', 'step'); else row.removeAttribute('aria-current');
-      const labels = ['Connect workspace', 'Inspect PostgreSQL', 'Check your model', 'Verify the path'];
+      row.classList.toggle('step-current', index === current);
+      if (index === current) row.setAttribute('aria-current', 'step'); else row.removeAttribute('aria-current');
       const prefix = completed[index] ? '✓' : String(index + 1) + '.';
       $(`#${step}StepTitle`).textContent = `${prefix} ${labels[index]}${completed[index] ? ': complete' : ''}`;
     });
-    const current = completed.indexOf(false);
     ['#setupCredential', '#setupSource', '#setupModel', '#setupReadiness'].forEach((id, index) => {
       $(id).hidden = current !== index;
     });
@@ -775,6 +781,7 @@ asyncio.run(main())` : '';
   }
   async function loadWorkspace() {
     const epoch = state.authEpoch;
+    const resumeSavedSource = !state.sourceSetupAfterConnect;
     state.authenticated = true; state.workspaceLoading = true; notice('#globalError');
     const provider = async () => { await loadProviderConfiguration(); await loadProvider(); };
     const results = await Promise.allSettled([loadSources(), loadSkills(), provider(), loadHistory(), loadPolicy(), loadHostingGuides()]);
@@ -810,7 +817,7 @@ asyncio.run(main())` : '';
       });
     }
     if (state.savedConnection && !state.sources.length && $('#sourceSetup').hidden &&
-        state.activeView === 'investigations' && !state.sourceSetupAfterConnect) sourceSetup();
+        state.activeView === 'investigations' && resumeSavedSource) sourceSetup();
   }
   async function connectWorkspace(event) {
     const restoreFocus = guardAsyncFocus($('#saveCredential'), $('#workspace'));
@@ -830,8 +837,12 @@ asyncio.run(main())` : '';
       sessionStorage.setItem('opsgraph.workspaceKey', entered); $('#workspaceKey').value = ''; await loadWorkspace();
       if (epoch !== state.authEpoch) return;
       const continueSetup = state.sourceSetupAfterConnect;
+      const fromChecklist = state.returnFocus?.node?.id === 'setupCredential';
       closeDrawer();
       if (continueSetup && currentNavigation()) { continueSetup(); return; }
+      if (fromChecklist && currentNavigation()) {
+        ($('.setup-checklist [aria-current="step"] button') || $('#investigationQuestion')).focus();
+      }
       const saved = sessionStorage.getItem('opsgraph.selectedRun');
       if (saved && currentNavigation()) await openRun(saved, { restore: true, navigationGuard: currentNavigation });
     } catch (error) { notice('#credentialError', error.message); }
@@ -887,7 +898,8 @@ asyncio.run(main())` : '';
     } finally { if (token === state.sourceSetupToken && epoch === state.authEpoch) $('#retryTableDiscovery').disabled = false; }
   }
   function requestSourceSetup(trigger, source = null) {
-    if (state.authenticated && !state.workspaceLoading) { sourceSetup(source); return; }
+    if (state.workspaceLoading) return;
+    if (state.authenticated) { sourceSetup(source); return; }
     openDrawer('credentialDrawer', trigger);
     state.sourceSetupAfterConnect = () => sourceSetup(source);
     $('#credentialSourceSetup').hidden = false;
@@ -1129,13 +1141,29 @@ asyncio.run(main())` : '';
     $('#conclusionCard .eyebrow').textContent = outcomeAudit ? 'Export check · inspect saved records' : 'Model overview · unverified interpretation';
     $('#conclusionTitle').textContent = outcomeAudit ? window.OpsGraphWorkOutcomes.readable(answer?.summary) : answer?.summary || '';
     $('#limitations').innerHTML = (answer?.limitations || []).map(limit => `<li>${esc(outcomeAudit ? window.OpsGraphWorkOutcomes.readable(limit) : limit)}</li>`).join('') || (outcomeAudit ? (answer ? '<li>No additional limitation recorded. This does not establish completeness.</li>' : '<li>No completed export calculation was recorded. Inspect retained captures as partial evidence.</li>') : (answer ? '<li>No additional limitation recorded by the model. This does not establish completeness.</li>' : '<li>No completed model assessment was recorded. Inspect retained captures as partial evidence.</li>'));
-    const expandedClassifications = new Set([...($('#findingGrid').querySelectorAll?.('.classification-detail[open] > summary') || [])].map(node => node.dataset.focusKey));
+    const expandedFindingDetails = new Set([...($('#findingGrid').querySelectorAll?.('details[open] > summary[data-focus-key]') || [])].map(node => node.dataset.focusKey));
     const classes = new Set(['supported', 'possible', 'unknown', 'contradictory']);
     $('#findingGrid').innerHTML = (answer?.findings || []).map((finding, index) => {
       const classification = classes.has(finding.classification) ? finding.classification : 'unknown';
       const referenceCount = (finding.evidence_ids || []).length;
       const label = { supported: 'Recorded observation', possible: 'Possible explanation', unknown: 'Not established', contradictory: 'Conflicts with records' }[classification];
-      return `<article class="finding"><div class="finding-head"><span class="classification ${classification}">${esc(label)} · ${outcomeAudit ? 'APPLICATION CALCULATION' : 'MODEL ASSESSMENT'}</span><small>${referenceCount} ${referenceCount === 1 ? 'reference' : 'references'}</small></div><h3>${esc(outcomeAudit ? window.OpsGraphWorkOutcomes.readable(finding.claim) : finding.claim)}</h3><details class="classification-detail"${expandedClassifications.has(`classification:${run.id}:${index}`) ? ' open' : ''}><summary data-focus-key="classification:${esc(run.id)}:${index}">About this classification</summary><p class="helper">${outcomeAudit ? 'Calculated from saved database records using reviewed export rules. OpsGraph cannot verify the rules or the source’s data-completeness guarantee.' : `${esc(viewState.classificationExplanation(classification))} Review the captured rows; classification is not independently verified.`}</p></details>${referenceCount ? `<button class="citation-button" data-finding="${index}" data-focus-key="finding:${esc(run.id)}:${index}"><svg class="ui-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="/assets/static/icons.svg#file-search"></use></svg>Inspect referenced evidence</button>` : '<p>No referenced evidence. Treat this claim as unsupported.</p>'}</article>`;
+      const classificationKey = `classification:${run.id}:${index}`;
+      const claim = outcomeAudit ? window.OpsGraphWorkOutcomes.readable(finding.claim) : finding.claim;
+      const explanation = outcomeAudit
+        ? 'Calculated from saved database records using reviewed export rules. OpsGraph cannot verify the rules or the source’s data-completeness guarantee.'
+        : `${esc(viewState.classificationExplanation(classification))} Review the captured rows; classification is not independently verified.`;
+      const records = referenceCount
+        ? findingEvidenceMarkup(finding, run, index, expandedFindingDetails)
+        : '<p>No referenced evidence. Treat this claim as unsupported.</p>';
+      return `<article class="finding${referenceCount ? ' finding-with-evidence' : ''}">
+        <div class="finding-claim">
+          <div class="finding-head"><span class="classification ${classification}">${esc(label)} · ${outcomeAudit ? 'APPLICATION CALCULATION' : 'MODEL ASSESSMENT'}</span></div>
+          <h3>${esc(claim)}</h3>
+          <details class="classification-detail"${expandedFindingDetails.has(classificationKey) ? ' open' : ''}><summary data-focus-key="${esc(classificationKey)}">About this classification</summary><p class="helper">${explanation}</p></details>
+          ${referenceCount ? '' : records}
+        </div>
+        ${referenceCount ? records : ''}
+      </article>`;
     }).join('');
     $('#evidenceSection').hidden = !(run.evidence || []).length;
     $('#toggleEvidence').dataset.count = String((run.evidence || []).length);
@@ -1218,15 +1246,30 @@ asyncio.run(main())` : '';
     const item = state.run?.evidence?.[index]; if (!item) return;
     $('#evidenceDrawerTitle').textContent = item.purpose || 'Evidence capture'; $('#evidenceDetail').innerHTML = evidenceMarkup(item, state.run); openDrawer('evidenceDrawer', trigger);
   }
-  function showFinding(index, trigger) {
-    const finding = state.run?.answer?.findings?.[index]; if (!finding) return;
-    const references = finding.evidence_ids || [];
-    $('#evidenceDrawerTitle').textContent = 'Claim and referenced evidence';
-    $('#evidenceDetail').innerHTML = `<h3>${esc(state.run.configuration?.execution_kind === 'work_outcome' ? window.OpsGraphWorkOutcomes.readable(finding.claim) : finding.claim)}</h3><p class="helper">${state.run.configuration?.execution_kind === 'work_outcome' ? 'Calculated from saved totals using reviewed export rules.' : esc(viewState.classificationExplanation(finding.classification))} References below do not independently establish support, contradiction or causality.</p><p class="helper">${state.run.configuration?.execution_kind === 'work_outcome' ? 'The captured summary rows and saved calculation record retain the totals behind this finding. Inspect the query, export rules and data-completeness assumptions.' : 'A separate explanation linking this classification to particular rows was not recorded. Inspect the query, values and limitations; the application does not infer that relationship from citation membership.'}</p>` + references.map(hash => {
-      const matches = (state.run.evidence || []).map((item, itemIndex) => ({ item, itemIndex })).filter(({ item }) => item.evidence_hash === hash);
-      return matches.length ? matches.map(({ item, itemIndex }) => `<button class="evidence-reference" data-evidence="${itemIndex}"><b>${esc(item.purpose || 'Recorded capture')}</b><span>${esc(hash)} · ${esc(stamp(item.provenance?.finished_at || item.created_at))}</span></button>`).join('') : `<p class="notice error">Referenced evidence unavailable: ${esc(hash)}. Claim cannot be verified from this result.</p>`;
+  function findingEvidenceMarkup(finding, run, index, expanded) {
+    const key = `finding-evidence:${run.id}:${index}`;
+    const references = finding.evidence_ids;
+    const captures = (run.evidence || []).map((item, itemIndex) => ({ item, itemIndex }));
+    const records = references.map((hash, referenceIndex) => {
+      const matches = captures.filter(({ item }) => item.evidence_hash === hash);
+      if (!matches.length) return `<p class="notice error">Referenced evidence unavailable: ${esc(hash)}. Claim cannot be verified from this result.</p>`;
+      return matches.map(({ item, itemIndex }) => {
+        const captureKey = `${key}:${referenceIndex}:${itemIndex}`;
+        const open = expanded.has(captureKey);
+        return `<details class="finding-capture"${open ? ' open' : ''}>
+          <summary data-focus-key="${esc(captureKey)}">${esc(item.purpose || 'Recorded capture')}</summary>
+          <div data-capture-index="${itemIndex}">${open ? evidenceMarkup(item, run) : ''}</div>
+        </details>`;
+      }).join('');
     }).join('');
-    openDrawer('evidenceDrawer', trigger);
+    const application = run.configuration?.execution_kind === 'work_outcome';
+    const caveat = application
+      ? 'Inspect the summary rows, reviewed export rules and source coverage assumptions. The references do not explain what caused a problem.'
+      : 'References do not independently establish support, contradiction or causality. A separate explanation linking the classification to particular rows was not recorded.';
+    return `<details class="finding-evidence"${expanded.has(key) ? ' open' : ''}>
+      <summary data-focus-key="${esc(key)}">Referenced evidence (${references.length})</summary>
+      <p class="helper">${caveat}</p>${records}
+    </details>`;
   }
   function positionSelectedTurn() {
     if (state.activeDrawer || $('[data-view-panel="investigations"]').hidden) return;
@@ -1298,6 +1341,8 @@ asyncio.run(main())` : '';
     event.preventDefault();
     const selectedSourceId = $('#investigationSource').value;
     const conversationalQuestion = isConversationQuestion($('#investigationQuestion').value);
+    $('#addSource').disabled = Boolean(state.workspaceLoading);
+    $('#addSource').textContent = state.workspaceLoading ? 'Connecting workspace…' : 'Add source';
     if (state.busy || (!conversationalQuestion && (state.providerDirty || !state.modelTested)) || (state.sourceDirty && state.sourceEditingId === selectedSourceId) || $('#submitRun').disabled) return;
     const restoreFocus = guardAsyncFocus($('#submitRun'), $('#currentOperation'));
     notice('#composerError'); state.busy = true; readiness();
@@ -1436,8 +1481,7 @@ asyncio.run(main())` : '';
     const view = event.target.closest('[data-view]');
     if (view) { event.preventDefault(); state.navigationEpoch++; showView(view.dataset.view); }
     const run = event.target.closest('[data-run-id]'); if (run) void openRun(run.dataset.runId);
-    const source = event.target.closest('[data-edit-source]'); if (source) { state.navigationEpoch = (state.navigationEpoch || 0) + 1; sourceSetup(state.sources.find(item => item.id === source.dataset.editSource)); }
-    const finding = event.target.closest('[data-finding]'); if (finding) showFinding(Number(finding.dataset.finding), finding);
+    const source = event.target.closest('[data-edit-source]'); if (source) { state.navigationEpoch++; requestSourceSetup(source, state.sources.find(item => item.id === source.dataset.editSource)); }
     const evidence = event.target.closest('[data-evidence]'); if (evidence) {
       const returnTarget = state.activeDrawer ? state.returnFocus : evidence;
       showEvidence(Number(evidence.dataset.evidence), returnTarget);
@@ -1460,6 +1504,7 @@ asyncio.run(main())` : '';
   $('#credentialForm').addEventListener('submit', connectWorkspace); $('#clearCredential').addEventListener('click', () => { clearWorkspace(); openDrawer('credentialDrawer', $('#openCredential')); });
   $('#retryTableDiscovery').addEventListener('click', discoverConnectionTables);
   $('#finishSavedConnection').addEventListener('click', () => {
+    if (state.workspaceLoading) return;
     state.navigationEpoch = (state.navigationEpoch || 0) + 1;
     const pending = state.pendingConnections?.find(item => item.configured && !state.sources.some(source => source.secret_ref === item.secret_ref));
     sourceSetup(); if (pending) void state.sourceWizard?.resumeConnection(pending.secret_ref);
@@ -1522,6 +1567,12 @@ asyncio.run(main())` : '';
   $('#toggleHistory').addEventListener('click', () => { setHistoryHidden(true); $('#showHistory').focus(); });
   $('#showHistory').addEventListener('click', () => { setHistoryHidden(false); $('#caseSearch').focus(); });
   $('#stageDisclosure').addEventListener('toggle', () => { $('#stageDisclosure > summary').textContent = $('#stageDisclosure').open ? 'Hide recorded stages' : 'Show recorded stages'; });
+  $('#findingGrid').addEventListener('toggle', event => {
+    if (!event.target.open || !event.target.classList.contains('finding-capture')) return;
+    const capture = $('[data-capture-index]', event.target);
+    const item = state.run?.evidence?.[Number(capture.dataset.captureIndex)];
+    if (item && !capture.hasChildNodes()) capture.innerHTML = evidenceMarkup(item, state.run);
+  }, true);
   $('#toggleEvidence').addEventListener('click', () => {
     $('#evidencePanel').hidden = !$('#evidencePanel').hidden;
     const expanded = !$('#evidencePanel').hidden;

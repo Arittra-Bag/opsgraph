@@ -32,6 +32,11 @@ changes; edits to persisted definitions without matching audit receipts cannot r
 
 ## Run an audit
 
+In **Export audits**, the saved result groups the recorded scope and totals with
+the overdue examples and **Recorded SQL and calculation**. On a narrow screen,
+a new audit brings the saved result heading into view when it finishes if you
+stay with the submission. You can also reopen an audit from saved history.
+
 `POST /api/runs` accepts the existing fields plus an explicit scope:
 
 ```json

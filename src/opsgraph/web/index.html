@@ -48,12 +48,12 @@
           <section class="case-workspace" aria-label="Current investigation">
             <section class="setup-card" id="onboarding" aria-labelledby="setupTitle">
               <p class="eyebrow">Before you begin</p><h2 id="setupTitle">Set up an investigation</h2>
-              <p>Connect PostgreSQL and a model service, then ask a question. OpsGraph controls which read-only queries can run.</p>
+              <p>Connect your workspace, approve a read-only PostgreSQL source, and verify the checks needed to start an investigation.</p>
               <ol class="setup-checklist">
-                <li id="workspaceStep"><div><b id="workspaceStepTitle">1. Connect workspace</b><span id="workspaceReadiness">Use the key created by your OpsGraph operator.</span></div><button class="secondary" id="setupCredential">Connect workspace</button></li>
-                <li id="sourceStep"><div><b id="sourceStepTitle">2. Inspect PostgreSQL</b><span id="sourceReadiness">Configure an approved read-only source.</span></div><button class="secondary" id="setupSource" hidden>Configure source</button></li>
-                <li id="modelStep"><div><b id="modelStepTitle">3. Check your model</b><span id="modelReadiness">Choose a model service, then test its connection.</span></div><button class="secondary" id="setupModel" data-view="settings" hidden>Configure model</button></li>
-                <li id="readinessStep"><div><b id="readinessStepTitle">4. Verify the path</b><span id="readinessReadiness">Approve a one-row, no-value database probe after source inspection.</span></div><button class="secondary" id="setupReadiness" hidden>Run readiness check</button></li>
+                <li id="workspaceStep"><div><b id="workspaceStepTitle">1. Connect workspace</b><span id="workspaceReadiness">Use the key created by your OpsGraph operator.</span></div><button class="primary" id="setupCredential">Connect workspace</button></li>
+                <li id="sourceStep"><div><b id="sourceStepTitle">2. Inspect PostgreSQL</b><span id="sourceReadiness">Configure an approved read-only source.</span></div><button class="primary" id="setupSource" hidden>Configure source</button></li>
+                <li id="modelStep"><div><b id="modelStepTitle">3. Check your model</b><span id="modelReadiness">Choose a model service, then test its connection.</span></div><button class="primary" id="setupModel" data-view="settings" hidden>Configure model</button></li>
+                <li id="readinessStep"><div><b id="readinessStepTitle">4. Verify the path</b><span id="readinessReadiness">Approve a one-row, no-value database probe after source inspection.</span></div><button class="primary" id="setupReadiness" hidden>Run readiness check</button></li>
               </ol>
             </section>
             <section id="runWorkspace" hidden>
@@ -154,12 +154,22 @@
           <details class="outcome-contract-review"><summary>Advanced setup: review export rules</summary><p>First connect, inspect and test a read-only PostgreSQL source in Sources. Review which records represent one export request, how its records are linked, and the time through which the source says its data is complete. Validation checks columns and permitted data; it cannot prove these business meanings.</p><form id="mwReviewForm"><fieldset id="mwReviewFields" disabled><label for="mwContractJson">Complete export rules (WorkOutcomeContract JSON)</label><textarea id="mwContractJson" required rows="10" spellcheck="false"></textarea><label class="checkbox-label"><input type="checkbox" id="mwConfirm" required><span>I reviewed what counts as one export request, how records are linked within each tenant, deadlines, final outcomes, valid cancellations, and the source’s data-completeness guarantee.</span></label><button class="secondary" type="submit" id="mwSave">Save reviewed rules as a new fixed version</button></fieldset></form></details>
           <h2>Saved export audits</h2><div id="mwHistory"><p class="helper">No audits loaded.</p></div>
         </section>
-        <section id="mwResult" class="outcome-result" hidden aria-labelledby="mwResultTitle"><p class="eyebrow">Saved export check</p><h2 id="mwResultTitle" tabindex="-1">Audit result</h2><p id="mwScope"></p><div id="mwCounts" class="outcome-counts"></div><p id="mwQuality" class="helper"></p><p id="mwComparison" role="status"></p>
-          <section><h3>Overdue examples</h3><p id="mwSampleNote" class="helper"></p><div class="outcome-table-wrap"><table class="outcome-table"><thead><tr><th>Export request</th><th>Customer</th><th>Deadline (UTC)</th></tr></thead><tbody id="mwExamples"></tbody></table></div></section>
-          <h3>What this establishes</h3><ul id="mwLimitations"></ul>
-          <form id="mwRecheckForm"><fieldset id="mwRecheckFields" disabled><label for="mwLater">Check these same exports at a later time (UTC)</label><input id="mwLater" type="datetime-local" step="1" required><p class="helper">Only the check time changes. OpsGraph reads the database again and keeps the earlier saved records. It does not retry or repair customer work.</p><button class="secondary" id="mwRecheck" type="submit">Check these same exports again</button></fieldset></form>
+        <section id="mwResult" class="outcome-result" hidden aria-labelledby="mwResultTitle">
+          <p class="eyebrow">Saved export check</p><h2 id="mwResultTitle" tabindex="-1">Audit result</h2>
+          <div class="outcome-result-body">
+            <div class="outcome-summary">
+              <p id="mwScope"></p><div id="mwCounts" class="outcome-counts"></div><p id="mwQuality" class="helper"></p><p id="mwComparison" role="status"></p>
+            </div>
+            <section class="outcome-captures" aria-label="Captured export records">
+              <details open><summary>Overdue examples</summary><p id="mwSampleNote" class="helper"></p><div class="outcome-table-wrap" tabindex="0" role="region" aria-label="Overdue examples, horizontally scrollable"><table class="outcome-table"><thead><tr><th scope="col">Export request</th><th scope="col">Customer</th><th scope="col">Deadline (UTC)</th></tr></thead><tbody id="mwExamples"></tbody></table></div></details>
+              <details><summary>Recorded SQL and calculation</summary><p class="helper">Inspect the exact captured query, full totals and separately hashed calculation. Hashes let you check that recorded content is unchanged. They do not prove where the data came from or what caused a problem.</p><pre class="data-block" id="mwEvidence"></pre></details>
+            </section>
+          </div>
+          <details class="outcome-follow-up" open><summary>Recheck and limitations</summary>
+            <h3>What this establishes</h3><ul id="mwLimitations"></ul>
+            <form id="mwRecheckForm"><fieldset id="mwRecheckFields" disabled><label for="mwLater">Check these same exports at a later time (UTC)</label><input id="mwLater" type="datetime-local" step="1" required><p class="helper">Only the check time changes. OpsGraph reads the database again and keeps the earlier saved records. It does not retry or repair customer work.</p><button class="secondary" id="mwRecheck" type="submit">Check these same exports again</button></fieldset></form>
+          </details>
           <div class="case-actions"><button class="secondary" id="mwInspect" disabled>Open saved evidence / report</button><button class="secondary" id="mwExport" disabled>Export audit JSON</button><button class="secondary" id="mwCancel" hidden>Cancel audit</button></div>
-          <details><summary>Developer evidence: SQL and calculation</summary><p class="helper">Inspect the exact captured query, full totals and separately hashed calculation. Hashes let you check that recorded content is unchanged. They do not prove where the data came from or what caused a problem.</p><pre class="data-block" id="mwEvidence"></pre></details>
         </section>
       </div>
       </section>
