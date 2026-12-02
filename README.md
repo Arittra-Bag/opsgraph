@@ -56,7 +56,8 @@ database owner's login. [Step-by-step setup](docs/quickstart.md#no-code-setup).
 1. **Sources:** choose the tables OpsGraph may read. Check the connection and
    approve the small test read. Practice setup can do this after your approval.
 2. **Settings:** save your model choice, then click **Test actual model connection**.
-3. **Investigations:** ask a specific question and open the cited evidence.
+3. **Investigations:** follow the setup checklist if it appears, then ask a
+   specific question and open **Referenced evidence** beside the finding.
 
 For the included practice database, try:
 
@@ -85,8 +86,8 @@ is available at `/docs`, with the schema at `/openapi.json`.
 V2 also keeps source readiness history, supports
 [custom investigation playbooks](docs/investigation-workflows.md) within
 workspace policy, and provides [model-free export audits](docs/work-outcome-audits.md)
-with same-cohort rechecks. The [2.0.1 notes](docs/release/release-notes-2.0.1.md)
-cover the dashboard badge fix and upgrade path.
+with same-cohort rechecks. See the [2.1.0 release notes](docs/release/release-notes-2.1.0.md)
+for changes and upgrade guidance.
 
 ## Stop and return
 
