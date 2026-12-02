@@ -672,11 +672,19 @@
     if (!current()) return;
     $('#auditDetails').textContent = json(audit);
   }
-  function renderMcpIntegration(status, url = '') {
+  function renderMcpIntegration(status, url = '', canManage = false) {
+    const toggle = $('#toggleMcp');
+    toggle.hidden = !canManage;
+    toggle.disabled = state.mcpSavingEpoch === state.authEpoch;
+    toggle.textContent = url ? 'Disable MCP' : 'Enable MCP';
+    toggle.className = url ? 'secondary' : 'primary';
     $('#mcpStatus').textContent = status;
     $('#mcpSetup').hidden = !url;
     $('#mcpUrl').value = url;
     $('#mcpCopyStatus').textContent = '';
+    $('#mcpClaudeCommand').value = url ? `claude mcp add-json opsgraph '${JSON.stringify({
+      type: 'http', url, headers: { 'X-OpsGraph-Key': '${OPSGRAPH_API_KEY}' },
+    })}'` : '';
     $('#mcpClientExample').value = url ? `import asyncio
 import os
 import httpx
@@ -693,16 +701,18 @@ async def main():
 
 asyncio.run(main())` : '';
   }
-  async function loadMcpIntegration() {
+  async function loadMcpIntegration(expected) {
     const epoch = state.authEpoch;
     const token = state.mcpToken = (state.mcpToken || 0) + 1;
     const current = () => state.authenticated && epoch === state.authEpoch && token === state.mcpToken;
     renderMcpIntegration('Checking local MCP status…');
     try {
-      const config = await api('/api/integrations/mcp');
+      const config = await api('/api/integrations/mcp?include_controls=true');
       if (!current()) return;
+      const canManage = config.can_manage === true;
+      const retry = expected !== undefined && config.enabled !== expected ? 'Could not change MCP. Try again. ' : '';
       if (config.enabled !== true) {
-        renderMcpIntegration('Disabled on this backend.');
+        renderMcpIntegration(retry + 'Disabled on this backend.', '', canManage);
       } else if (!config.url) {
         renderMcpIntegration('Enabled. Open the dashboard at its 127.0.0.1 address to copy the local endpoint.');
       } else {
@@ -710,11 +720,27 @@ asyncio.run(main())` : '';
         if (url.protocol !== 'http:' || url.origin !== location.origin || url.hostname !== '127.0.0.1' || url.href !== `${url.origin}/mcp`) {
           throw new Error('Unexpected local MCP URL.');
         }
-        renderMcpIntegration('Enabled · Streamable HTTP', url.href);
+        renderMcpIntegration(retry + 'Enabled · Streamable HTTP', url.href, canManage);
       }
     } catch (error) {
       if (current()) renderMcpIntegration(error.status === 404 ? 'Unavailable on this backend.' : 'Could not check local MCP status. Reopen Settings to retry.');
     }
+  }
+  async function toggleMcpIntegration() {
+    const toggle = $('#toggleMcp');
+    if (!state.authenticated || toggle.hidden || toggle.disabled) return;
+    const epoch = state.authEpoch;
+    const enabled = $('#mcpSetup').hidden;
+    const restoreFocus = guardAsyncFocus(toggle);
+    const current = () => state.authenticated && epoch === state.authEpoch && state.activeView === 'settings';
+    state.mcpSavingEpoch = epoch;
+    toggle.disabled = true;
+    $('#mcpStatus').textContent = enabled ? 'Enabling MCP…' : 'Disabling MCP…';
+    const saved = await api('/api/integrations/mcp', { method: 'PUT', body: JSON.stringify({ enabled }) })
+      .then(() => true, () => false);
+    if (state.mcpSavingEpoch === epoch) state.mcpSavingEpoch = null;
+    if (current()) await loadMcpIntegration(saved ? undefined : enabled);
+    restoreFocus(current());
   }
   async function copyMcpField(selector, copied) {
     const field = $(selector);
@@ -1428,7 +1454,9 @@ asyncio.run(main())` : '';
   $('#confirmSourceReadiness').addEventListener('change', () => { $('#runSourceReadiness').disabled = !$('#confirmSourceReadiness').checked; });
   $('#runSourceReadiness').addEventListener('click', runSourceReadiness);
   $('#providerForm').addEventListener('submit', saveProviderConfiguration);
+  $('#toggleMcp').addEventListener('click', toggleMcpIntegration);
   $('#copyMcpUrl').addEventListener('click', () => copyMcpField('#mcpUrl', 'Local MCP URL copied.'));
+  $('#copyMcpClaude').addEventListener('click', () => copyMcpField('#mcpClaudeCommand', 'Claude Code command copied.'));
   $('#copyMcpSetup').addEventListener('click', () => copyMcpField('#mcpClientExample', 'Client example copied.'));
   $('#providerForm').addEventListener('input', event => { if (event.target !== $('#modelProvider')) markProviderDirty(); });
   $('#modelProvider').addEventListener('change', () => {

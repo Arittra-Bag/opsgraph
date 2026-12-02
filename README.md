@@ -72,14 +72,13 @@ SQL and source records, and review the content before sharing.
 
 MCP is optional and disabled by default. To connect a client on the same computer:
 
-1. Stop OpsGraph, set `OPSGRAPH_MCP_ENABLED=true` in the private workspace
-   `.env`, then restart the same workspace.
-2. In **Settings → Local MCP integration**, copy the loopback URL. On the
-   default port it is `http://127.0.0.1:8000/mcp`.
-3. Configure **Streamable HTTP** and supply the workspace key privately in the
-   `X-OpsGraph-Key` header. List tools to verify the connection.
+1. In **Settings → Local MCP integration**, click **Enable MCP**.
+2. Copy the Claude Code setup command or the loopback URL. On the default port
+   it is `http://127.0.0.1:8000/mcp`.
+3. Set the workspace key privately for your client. For Claude Code, use
+   `OPSGRAPH_API_KEY`, then check the connection with `/mcp`.
 
-The [MCP guide](docs/local-mcp.md) includes a runnable Python example and the
+The [MCP guide](docs/local-mcp.md) includes backend settings, a Python example and the
 tool catalog. For HTTP clients, the local [REST reference](docs/rest-api.md)
 is available at `/docs`, with the schema at `/openapi.json`.
 

@@ -60,7 +60,8 @@ class Settings(BaseSettings):
     mode: Literal["sample", "connected"] = Field(default="connected", alias="OPSGRAPH_MODE")
     api_key: str = Field(default="", alias="OPSGRAPH_API_KEY", repr=False)
     workspace_id: str = Field(default="local-workspace", alias="OPSGRAPH_WORKSPACE_ID")
-    mcp_enabled: bool = Field(default=False, alias="OPSGRAPH_MCP_ENABLED")
+    mcp_enabled: bool | None = Field(default=None, alias="OPSGRAPH_MCP_ENABLED")
+    mcp_docker_loopback: bool = Field(default=False, alias="OPSGRAPH_MCP_DOCKER_LOOPBACK")
     egress_enabled: bool = Field(default=False, alias="OPSGRAPH_EGRESS_ENABLED")
     model_provider: Literal["deterministic", "anthropic", "openai_compatible"] = Field(
         default="openai_compatible", alias="OPSGRAPH_MODEL_PROVIDER"
@@ -95,6 +96,11 @@ class Settings(BaseSettings):
         default=False, alias="OPSGRAPH_ALLOW_INSECURE_REMOTE_POSTGRES"
     )
     web_root: Path = Path(__file__).resolve().parent / "web"
+
+    @field_validator("mcp_enabled", mode="before")
+    @classmethod
+    def empty_mcp_override(cls, value: object) -> object:
+        return None if value == "" else value
 
     @field_validator("state_path")
     @classmethod

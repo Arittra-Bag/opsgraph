@@ -6,23 +6,24 @@ same saved investigations and export audits as the dashboard.
 
 ## Enable and connect
 
-MCP is disabled by default. Stop the backend and set
-`OPSGRAPH_MCP_ENABLED=true` in the launcher's private workspace `.env`. Launch
-against that workspace again:
+MCP is disabled by default. Open the connected dashboard at
+`http://127.0.0.1:<port>`, go to **Settings → Local MCP integration**, and click
+**Enable MCP**. The choice is saved with the workspace and takes effect
+immediately. Settings shows the endpoint at your actual port, ending in
+`/mcp` with no trailing slash.
 
-```sh
-opsgraph launch --directory '/absolute/private/workspace' --port 8000
-```
+Use the launcher or a backend listening on `127.0.0.1`. With the bundled
+Docker Compose file, keep the `127.0.0.1:8000:8000` host port mapping. For a
+manual Docker deployment using the same loopback-only publishing and an IPv4
+bridge, set `OPSGRAPH_MCP_DOCKER_LOOPBACK=true`. The backend recognizes host
+traffic from the bridge gateway. Use a client on the same computer and keep
+the backend running.
+Public proxies and Docker port publishing on other interfaces are unsupported.
 
-For Docker Compose, set the same variable in its deployment environment and
-keep the documented `127.0.0.1:8000:8000` host port mapping. Use a local
-client on the same computer. Do not put this endpoint behind a public proxy
-or expose the Docker port on other interfaces.
-
-In a connected dashboard at `http://127.0.0.1:<port>`, open **Settings → Local
-MCP integration**. Copy the URL and Python client example. The URL ends in
-`/mcp` with no trailing slash and uses the actual backend port. Keep the
-backend running while using the client.
+For Claude Code, set `OPSGRAPH_API_KEY` privately in your terminal to the
+workspace key. Copy the command from Settings and run it in your project.
+Open `claude` from that terminal and enter `/mcp` to confirm the connection.
+Settings also provides a copyable Python example.
 
 Set `OPSGRAPH_API_KEY` privately in the client process to the same workspace key
 you use in the dashboard. The client supplies `X-OpsGraph-Key`. The key
@@ -100,9 +101,12 @@ source records can change the matching population.
 
 ## Disable or roll back
 
-Set `OPSGRAPH_MCP_ENABLED=false` or remove it and restart the backend. Previously
-saved runs and evidence remain available through the usual dashboard and REST
-routes. To roll back the package itself, retain the previous package and
+Click **Disable MCP** in the same Settings card. Deployments can set
+`OPSGRAPH_MCP_ENABLED=true` or `false` in their private launch configuration
+and restart to override the saved choice. Remove the variable and restart to
+return control to Settings where available. Saved runs and evidence remain
+available through the dashboard and REST API. To roll back the package itself,
+retain the previous package and
 [a verified pre-upgrade backup](maintenance.md#backup-and-restore).
 
 For HTTP routes and authentication, see the separate [REST API guide](rest-api.md).

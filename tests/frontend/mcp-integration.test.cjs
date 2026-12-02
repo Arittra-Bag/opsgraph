@@ -17,9 +17,9 @@ function fixture() {
   const copied = [];
   const state = { authenticated: true, authEpoch: 0, activeView: 'settings' };
   const context = vm.createContext({
-    $, state, URL, location: { origin },
+    $, state, URL, location: { origin }, guardAsyncFocus: () => () => {},
     api: async path => {
-      assert.equal(path, '/api/integrations/mcp');
+      assert.equal(path, '/api/integrations/mcp?include_controls=true');
       return { enabled: true, url: canonicalUrl };
     },
     navigator: { clipboard: { writeText: async value => copied.push(value) } },
@@ -63,6 +63,66 @@ test('enabled MCP without a canonical address explains how to open the local das
   f.context.api = async () => ({ enabled: true, url: null });
   await f.context.loadMcpIntegration();
   assert.match(f.$('#mcpStatus').textContent, /^Enabled.*127\.0\.0\.1/);
+  assert.equal(f.$('#mcpSetup').hidden, true);
+});
+
+test('one click enables the local endpoint and shows a Claude command without the workspace key', async () => {
+  const f = fixture();
+  let enabled = false;
+  let finish;
+  let updates = 0;
+  f.context.api = async (path, options) => {
+    if (!options) return { enabled, url: enabled ? canonicalUrl : null, can_manage: true };
+    assert.equal(path, '/api/integrations/mcp');
+    assert.equal(options.method, 'PUT');
+    updates++;
+    const requested = JSON.parse(options.body).enabled;
+    await new Promise(resolve => { finish = resolve; });
+    enabled = requested;
+  };
+
+  await f.context.loadMcpIntegration();
+  assert.equal(f.$('#toggleMcp').textContent, 'Enable MCP');
+  assert.equal(f.$('#toggleMcp').hidden, false);
+  assert.equal(f.$('#mcpClaudeCommand').value, '');
+  const saving = f.context.toggleMcpIntegration();
+  f.state.activeView = 'sources';
+  f.state.activeView = 'settings';
+  await f.context.loadMcpIntegration();
+  assert.equal(f.$('#toggleMcp').disabled, true);
+  await f.context.toggleMcpIntegration();
+  assert.equal(updates, 1);
+  finish();
+  await saving;
+
+  assert.equal(f.$('#toggleMcp').textContent, 'Disable MCP');
+  assert.equal(f.$('#toggleMcp').disabled, false);
+  assert.equal(f.$('#mcpUrl').value, canonicalUrl);
+  const command = f.$('#mcpClaudeCommand').value;
+  assert.ok(command.startsWith("claude mcp add-json opsgraph '"));
+  assert.deepEqual(JSON.parse(command.split("'")[1]), {
+    type: 'http', url: canonicalUrl, headers: { 'X-OpsGraph-Key': '${OPSGRAPH_API_KEY}' },
+  });
+  await f.context.copyMcpField('#mcpClaudeCommand', 'Claude Code command copied.');
+  assert.equal(f.copied[0], command);
+
+  const disabling = f.context.toggleMcpIntegration();
+  finish();
+  await disabling;
+  assert.equal(f.$('#toggleMcp').textContent, 'Enable MCP');
+  assert.equal(f.$('#mcpClaudeCommand').value, '');
+});
+
+test('a failed MCP update reloads the backend state and offers a retry', async () => {
+  const f = fixture();
+  f.context.api = async (_path, options) => {
+    if (options) throw new Error('Connection interrupted');
+    return { enabled: false, url: null, can_manage: true };
+  };
+  await f.context.loadMcpIntegration();
+  await f.context.toggleMcpIntegration();
+  assert.match(f.$('#mcpStatus').textContent, /Could not change MCP/);
+  assert.equal(f.$('#toggleMcp').disabled, false);
   assert.equal(f.$('#mcpSetup').hidden, true);
 });
 

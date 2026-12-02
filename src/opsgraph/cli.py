@@ -240,7 +240,7 @@ def main() -> None:
             host=args.host,
             port=args.port,
             reload=args.reload,
-            access_log=not mcp_enabled,
+            access_log=mcp_enabled is False,
         )
 
 
