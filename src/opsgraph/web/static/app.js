@@ -790,7 +790,7 @@ asyncio.run(main())` : '';
     const rejected = results.filter(item => item.status === 'rejected');
     if (rejected.some(item => item.reason.status === 401)) { state.authenticated = false; throw rejected.find(item => item.reason.status === 401).reason; }
     if (rejected.length) notice('#globalError', rejected.map(item => item.reason.message).join('\n'));
-    if (state.activeView === 'settings') void loadMcpIntegration();
+    if (state.activeView === 'settings' || state.activeView === 'audit') refreshView(state.activeView);
     // Audit loading handles its own errors and must not delay V1 connection/history.
     void workOutcomes?.connect();
     if (epoch !== state.authEpoch) return;
@@ -1637,7 +1637,7 @@ asyncio.run(main())` : '';
         const selected = sessionStorage.getItem('opsgraph.selectedRun'); if (selected && currentNavigation()) await openRun(selected, { restore: true, navigationGuard: currentNavigation });
         if (navigation && epoch === state.authEpoch && currentNavigation()) {
           const view = state.restoredHistoryView || navigation.view;
-          showView(view, false, 'replaceState');
+          if (view !== state.activeView) showView(view, false, 'replaceState');
           const source = state.sources.find(item => item.id === navigation.sourceId);
           if (view === 'sources' && source) sourceSetup(source);
         }
