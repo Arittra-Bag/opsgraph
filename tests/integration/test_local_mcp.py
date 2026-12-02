@@ -190,6 +190,67 @@ def test_dashboard_mcp_rejects_a_nonlocal_peer_even_with_loopback_headers(
         assert response.status_code == 403
 
 
+def test_dashboard_mcp_accepts_the_docker_gateway_from_linux_routes(monkeypatch, tmp_path):
+    from opsgraph.api import mcp_settings
+    from opsgraph.api.app import app, runtime
+    from opsgraph.persistence import SQLiteWorkspaceStore
+
+    routes = tmp_path / "route"
+    routes.write_text(
+        "Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\tMTU\tWindow\tIRTT\n"
+        "eth0\t00000000\t030200C0\t0001\t0\t0\t0\t00000000\t0\t0\t0\n"
+        "eth0\t000200C0\t020200C0\t0003\t0\t0\t0\t00FFFFFF\t0\t0\t0\n"
+        "eth0\t00000000\t010200C0\t0003\t0\t0\t0\t00000000\t0\t0\t0\n",
+        encoding="ascii",
+    )
+    monkeypatch.setattr(mcp_settings, "Path", lambda _: routes)
+    monkeypatch.setattr(runtime.settings, "mcp_docker_loopback", True)
+    monkeypatch.setattr(runtime, "store", SQLiteWorkspaceStore(tmp_path / "state.db"))
+    assert mcp_settings.docker_bridge_gateway() == "192.0.2.1"
+
+    headers = {
+        "X-OpsGraph-Key": runtime.settings.api_key,
+        "Host": "127.0.0.1:18760",
+        "Origin": "http://127.0.0.1:18760",
+    }
+    settings = "/api/integrations/mcp"
+    with TestClient(app, base_url="http://192.0.2.2:8000", client=("192.0.2.1", 50000)) as client:
+        status = client.get(settings, headers=headers, params={"include_controls": "true"})
+        assert status.json() == {"enabled": False, "url": None, "can_manage": True}
+        assert client.put(settings, headers=headers, json={"enabled": True}).status_code == 204
+        assert client.post("/mcp", headers={**headers, **ACCEPT}, json=INIT).status_code == 200
+
+
+def test_serve_keeps_mcp_off_for_nonloopback_when_unset(tmp_path):
+    env = local_environment(tmp_path / "state.db", enabled=False)
+    env["PYTHONPATH"] = str(Path(__file__).resolve().parents[2] / "src")
+    probe = """
+import os
+import uvicorn
+from opsgraph.cli import main
+
+def run(_app, **options):
+    assert os.getenv("OPSGRAPH_MCP_ENABLED") == "false"
+    assert options["access_log"] is True
+    from opsgraph.api.app import app
+
+    assert all(getattr(route, "path", None) != "/mcp" for route in app.routes)
+
+uvicorn.run = run
+main()
+"""
+    result = subprocess.run(  # noqa: S603 - fixed interpreter and test probe
+        [sys.executable, "-c", probe, "serve", "--host", "192.0.2.1", "--reload"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=20,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+
+
 def test_serve_refuses_nonloopback_when_enabled(tmp_path):
     env = local_environment(tmp_path / "state.db")
     env["PYTHONPATH"] = str(Path(__file__).resolve().parents[2] / "src")

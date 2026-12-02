@@ -12,7 +12,8 @@ MCP is disabled by default. Open the connected dashboard at
 immediately. Settings shows the endpoint at your actual port, ending in
 `/mcp` with no trailing slash.
 
-Use the launcher or a backend listening on `127.0.0.1`. With the bundled
+Use the launcher or a backend listening on `127.0.0.1`. When `opsgraph serve`
+listens on another host, it keeps dashboard-managed MCP disabled. With the bundled
 Docker Compose file, keep the `127.0.0.1:8000:8000` host port mapping. For a
 manual Docker deployment using the same loopback-only publishing and an IPv4
 bridge, set `OPSGRAPH_MCP_DOCKER_LOOPBACK=true`. The backend recognizes host

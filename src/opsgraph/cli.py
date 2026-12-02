@@ -233,8 +233,14 @@ def main() -> None:
         from opsgraph.config import get_settings
 
         mcp_enabled = get_settings().mcp_enabled
-        if mcp_enabled and args.host != "127.0.0.1":
-            parser.error("MCP requires --host 127.0.0.1 with opsgraph serve.")
+        if args.host != "127.0.0.1":
+            if mcp_enabled is True:
+                parser.error("MCP requires --host 127.0.0.1 with opsgraph serve.")
+            if mcp_enabled is None:
+                # The override must reach Uvicorn's reload child as well.
+                os.environ["OPSGRAPH_MCP_ENABLED"] = "false"
+                get_settings.cache_clear()
+                mcp_enabled = False
         uvicorn.run(
             "opsgraph.api.app:app",
             host=args.host,
