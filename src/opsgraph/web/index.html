@@ -203,10 +203,15 @@
           <section class="local-integration" aria-labelledby="mcpTitle">
             <h2 id="mcpTitle">Local MCP integration</h2>
             <output id="mcpStatus">Connect your workspace to check integration status.</output>
+            <button class="primary" id="toggleMcp" type="button" hidden>Enable MCP</button>
             <div id="mcpSetup" hidden>
               <p>Keep this OpsGraph backend running. Connect only from a client on this computer.</p>
               <label for="mcpUrl">Streamable HTTP URL</label><input id="mcpUrl" type="text" readonly spellcheck="false">
               <button class="secondary" id="copyMcpUrl" type="button">Copy URL</button>
+              <h3>Claude Code</h3>
+              <p>Set <code>OPSGRAPH_API_KEY</code> privately in your terminal to this workspace’s key. Run the command in your project, then open <code>claude</code> from that terminal and enter <code>/mcp</code>.</p>
+              <label for="mcpClaudeCommand">Setup command</label><textarea id="mcpClaudeCommand" readonly rows="3" spellcheck="false"></textarea>
+              <button class="secondary" id="copyMcpClaude" type="button">Copy Claude command</button>
               <details class="model-advanced">
                 <summary>Python MCP client setup</summary>
                 <p>Set <code>OPSGRAPH_API_KEY</code> privately in the client process to this workspace's key. The example reads it from the environment.</p>

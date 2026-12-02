@@ -2,16 +2,10 @@
 
 import re
 
-from pydantic import BaseModel
 from starlette.requests import HTTPConnection
 
 MCP_PATH = "/mcp"
 _HOST = re.compile(r"127\.0\.0\.1(?::([1-9]\d{0,4}))?", re.ASCII)
-
-
-class MCPIntegrationStatus(BaseModel):
-    enabled: bool
-    url: str | None
 
 
 def loopback_origin(connection: HTTPConnection) -> str | None:

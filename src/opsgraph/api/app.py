@@ -14,7 +14,14 @@ from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from opsgraph import __version__
 from opsgraph.api.dependencies import require_principal, require_workspace
-from opsgraph.api.loopback import MCP_PATH, MCPIntegrationStatus, loopback_origin
+from opsgraph.api.loopback import MCP_PATH, loopback_origin
+from opsgraph.api.mcp_settings import (
+    MCP_PREFERENCE,
+    MCPIntegrationStatus,
+    MCPPreference,
+    mcp_is_enabled,
+    mcp_settings_available,
+)
 from opsgraph.api.postgres_errors import PostgresHTTPError, postgres_error_response
 from opsgraph.api.reference import ApiError, install_rest_reference
 from opsgraph.audit import AuditChain, AuditIntegrityError, SQLiteAuditChain
@@ -639,15 +646,44 @@ def bootstrap():
 @app.get(
     "/api/integrations/mcp",
     operation_id="get_local_mcp_integration",
+    response_model_exclude_defaults=True,
     responses={401: {"model": ApiError, "description": "Missing or invalid workspace key"}},
 )
 def local_mcp_integration(
-    request: Request, _: Annotated[str, Depends(require_workspace)]
+    request: Request,
+    _: Annotated[str, Depends(require_workspace)],
+    include_controls: bool = False,
 ) -> MCPIntegrationStatus:
-    """Return the canonical local endpoint when this backend has MCP enabled."""
+    """Return local MCP status and its canonical endpoint."""
     origin = loopback_origin(request)
-    url = f"{origin}{MCP_PATH}" if runtime.settings.mcp_enabled and origin else None
-    return MCPIntegrationStatus(enabled=runtime.settings.mcp_enabled, url=url)
+    enabled = mcp_is_enabled(runtime, request)
+    return MCPIntegrationStatus(
+        enabled=enabled,
+        url=f"{origin}{MCP_PATH}" if enabled and origin else None,
+        can_manage=bool(include_controls and origin and mcp_settings_available(runtime, request)),
+    )
+
+
+@app.put("/api/integrations/mcp", status_code=204)
+def set_local_mcp_integration(
+    request: Request,
+    preference: MCPPreference,
+    workspace_id: Annotated[str, Depends(require_workspace)],
+) -> None:
+    """Set the dashboard-managed local MCP preference for this workspace."""
+    origin = loopback_origin(request)
+    if (
+        not origin
+        or request.headers.getlist("origin") != [origin]
+        or request.headers.get("sec-fetch-site") not in (None, "same-origin")
+    ):
+        raise HTTPException(403, "Change MCP from this application's local dashboard.")
+    if not mcp_settings_available(runtime, request):
+        raise HTTPException(403, "MCP is managed by the backend configuration.")
+    try:
+        runtime.store.put(WorkspaceRecord(workspace_id, MCP_PREFERENCE, preference.model_dump()))
+    except sqlite3.Error:
+        raise HTTPException(503, "Could not save the local MCP preference.") from None
 
 
 @app.get("/api/sources")
@@ -1535,7 +1571,7 @@ from opsgraph.api.work_outcomes import router_for as work_outcome_router_for  # 
 
 app.include_router(work_outcome_router_for(runtime, authorize))
 
-if runtime.settings.mcp_enabled:
+if runtime.settings.mcp_enabled is not False:
     from opsgraph.api.mcp_server import install_mcp
 
     install_mcp(app, run_api)

@@ -20,6 +20,7 @@ from mcp.types import (
     JSONRPCRequest,
 )
 from pydantic import BaseModel, ConfigDict, Field, StrictStr, ValidationError
+from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect, Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
@@ -32,15 +33,16 @@ from opsgraph.api.dependencies import (
     workspace_principal,
 )
 from opsgraph.api.loopback import MCP_PATH, loopback_origin
+from opsgraph.api.mcp_settings import mcp_is_enabled
 from opsgraph.api.runs import RunAPI, RunRequest, RunStatus
 from opsgraph.audit import AuditIntegrityError
 from opsgraph.brokers.query import intersect_obligations
-from opsgraph.config import Settings
 from opsgraph.domain import Obligation, Principal
 from opsgraph.missed_work.contracts import WorkOutcomeRequest
 from opsgraph.orchestration.coordinator import RunBlocked
 from opsgraph.persistence.runs import TERMINAL
 from opsgraph.reports import ReportOptions, ReportResult, ReportTooLarge, build_incident_report
+from opsgraph.runtime import Runtime
 from opsgraph.setup import SetupError
 
 _READ = {
@@ -530,12 +532,15 @@ async def _post_body(request: Request) -> tuple[bytes, JSONResponse | None]:
 
 
 class _LocalTransport:
-    def __init__(self, http_app: ASGIApp, settings: Settings):
+    def __init__(self, http_app: ASGIApp, runtime: Runtime):
         self.http_app = http_app
-        self.settings = settings
+        self.runtime = runtime
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         request = Request(scope, receive)
+        if not await run_in_threadpool(mcp_is_enabled, self.runtime, request):
+            await JSONResponse({"detail": "Not Found"}, 404)(scope, receive, send)
+            return
         origin = loopback_origin(request)
         origins = request.headers.getlist("origin")
         if not origin or (origins and origins != [origin]):
@@ -552,7 +557,7 @@ class _LocalTransport:
         keys = request.headers.getlist(WORKSPACE_KEY_HEADER)
         try:
             workspace_id = authenticate_workspace(
-                self.settings, keys[0] if len(keys) == 1 else None
+                self.runtime.settings, keys[0] if len(keys) == 1 else None
             )
         except HTTPException as error:
             await JSONResponse({"detail": error.detail}, error.status_code)(scope, receive, send)
@@ -607,5 +612,5 @@ def install_mcp(app: FastAPI, run_api: RunAPI) -> None:
 
     app.router.lifespan_context = lifespan
     # A "/" sub-app mount would redirect /mcp to /mcp/. Exact routing keeps one canonical URL.
-    app.router.routes.append(Route(MCP_PATH, _LocalTransport(http_app, run_api.runtime.settings)))
+    app.router.routes.append(Route(MCP_PATH, _LocalTransport(http_app, run_api.runtime)))
     app.router.routes.append(Route(f"{MCP_PATH}/", JSONResponse({"detail": "Not Found"}, 404)))
