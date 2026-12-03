@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.1.0
+
+- Enable [local MCP](docs/local-mcp.md) from Settings and copy the Claude Code setup.
+- Follow a setup checklist in Investigations and inspect cited evidence beside
+  the finding.
+- Keep open evidence stable during saved replay and load Audit after connecting.
+
+See the [2.1.0 release notes](docs/release/release-notes-2.1.0.md).
+
 ## 2.0.1
 
 - The dashboard badge shows the installed major and minor version.

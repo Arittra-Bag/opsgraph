@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "opsgraph"
-version = "2.0.1"
+version = "2.1.0"
 description = "Self-hosted, policy-gated operational investigation workspace"
 readme = "README.md"
 license = "Apache-2.0"
@@ -52,7 +52,9 @@ exclude = ["/PKG-INFO", "/docs"]
 "docs/release/release-notes-2.0.0.md" = "docs/release/release-notes-2.0.0.md"
 "docs/release/notices/source-manifest-2.0.0.json" = "docs/release/notices/source-manifest-2.0.0.json"
 "docs/release/release-notes-2.0.1.md" = "docs/release/release-notes-2.0.1.md"
+"docs/release/release-notes-2.1.0.md" = "docs/release/release-notes-2.1.0.md"
 "docs/release/notices/source-manifest-2.0.1.json" = "docs/release/notices/source-manifest-2.0.1.json"
+"docs/release/notices/source-manifest-2.1.0.json" = "docs/release/notices/source-manifest-2.1.0.json"
 "docs/release/notices/caio-threadpool-NOTICE.txt" = "docs/release/notices/caio-threadpool-NOTICE.txt"
 "docs/release/notices/CFFI-Windows-libffi-LICENSE.txt" = "docs/release/notices/CFFI-Windows-libffi-LICENSE.txt"
 "docs/release/notices/libffi-3.4.6-LICENSE.txt" = "docs/release/notices/libffi-3.4.6-LICENSE.txt"

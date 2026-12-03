@@ -1,0 +1,1640 @@
+{
+  "schema_version": 3,
+  "release_version": "2.1.0",
+  "recorded_on": "2026-12-03",
+  "scope": "2.1.0 source supplement. Dependency sources and notices match 2.0.1 and are bound to the same hashed runtime lock. Application source is shipped as the matching sdist.",
+  "dependency_lock": {
+    "file": "requirements.lock",
+    "sha256": "5c40e38c3ba068e1ba8ccfcd36e137e0668831da873a21788fbeeeaa79d322e1",
+    "package_count": 110
+  },
+  "historical_source_manifest": {
+    "file": "beta-source-manifest.json",
+    "sha256": "ea3653d750b690041ebc3216afe969f483fcfdd04d894711af0e1ca6db9579e6",
+    "relationship": "Historical Beta 1 evidence supplied original source identities. The reviewed 1.0.0 manifest supplies retained package sources and the explicitly mapped native build inputs. New Python source archives come from uv.lock or an exact upstream release commit when PyPI publishes only wheels."
+  },
+  "package_source_mappings": {
+    "orjson": {
+      "version": "3.12.0",
+      "files": [
+        "orjson-3.12.0.tar.gz"
+      ],
+      "rationale": "The verified source archive was an unnamed support record in the historical manifest."
+    },
+    "pglast": {
+      "version": "7.18",
+      "files": [
+        "pglast-7.18.tar.gz"
+      ],
+      "rationale": "The verified parser source archive was an unnamed support record in the historical manifest."
+    },
+    "psycopg": {
+      "version": "3.3.5",
+      "files": [
+        "psycopg-3.3.5.tar.gz"
+      ],
+      "rationale": "The pure-Python distribution maps to its exact verified source distribution."
+    },
+    "psycopg-binary": {
+      "version": "3.3.5",
+      "files": [
+        "build_libpq.sh",
+        "cibuildwheel-4.2.0-pinned-docker-images.cfg",
+        "copy_to_binary.py",
+        "cyrus-sasl-2.1.26-24.el7_9.src.rpm",
+        "e2fsprogs-1.42.9-19.el7.src.rpm",
+        "keyutils-1.5.8-3.el7.src.rpm",
+        "krb5-1.15.1-55.el7_9.src.rpm",
+        "krb5-1.22.2.tar.gz",
+        "libselinux-2.5-15.el7.src.rpm",
+        "libxcrypt-4.5.2.tar.xz",
+        "manylinux-56f2155efd8e-source.tar.gz",
+        "openldap-2.6.14.tgz",
+        "openssl-3.5.8-tagged-source.tar.gz",
+        "openssl-3.6.3-tagged-source.tar.gz",
+        "packages-bin.yml",
+        "pcre-8.32-17.el7.src.rpm",
+        "postgresql-18.4-tagged-source.tar.gz",
+        "postgresql-18.6-tagged-source.tar.gz",
+        "psycopg-source-ea542c9534cc.tar.gz",
+        "psycopg_c-3.3.5.tar.gz"
+      ],
+      "rationale": "The binary distribution maps to psycopg_c, the pinned upstream tree and build inputs, plus the exact native-library and downstream source inputs recorded for the three CPython 3.11 wheelhouses."
+    },
+    "caio": {
+      "version": "0.12.10",
+      "files": [
+        "caio-0.12.10.tar.gz",
+        "caio-0.12.10-github-source.tar.gz"
+      ],
+      "rationale": "The sdist includes the threadpool C sources and its source-header notices. The exact upstream tree includes native CI and wheel publishing inputs."
+    },
+    "cffi": {
+      "version": "2.1.1",
+      "files": [
+        "cffi-2.1.1.tar.gz",
+        "cffi-2.1.1-github-source.tar.gz",
+        "libffi-3.4.6-tagged-source.tar.gz"
+      ],
+      "rationale": "The tagged CFFI tree contains the Windows x64 CPython-derived libffi sources, notice, and wheel build workflow; Linux x64 and arm64 statically link libffi 3.4.6 using that workflow. The inspected macOS wheel uses system libffi."
+    },
+    "cryptography": {
+      "version": "50.0.2",
+      "files": [
+        "cryptography-50.0.2.tar.gz",
+        "cryptography-50.0.2-github-source.tar.gz",
+        "openssl-4.0.3.tar.gz",
+        "pyca-infra-openssl-4.0.3-source.tar.gz",
+        "rust-src-1.98.1.tar.xz",
+        "asn1-0.24.1.crate",
+        "asn1_derive-0.24.1.crate",
+        "base64-0.23.0.crate",
+        "bitflags-2.13.1.crate",
+        "cc-1.4.0.crate",
+        "cfg-if-1.0.4.crate",
+        "find-msvc-tools-0.1.9.crate",
+        "foreign-types-0.3.2.crate",
+        "foreign-types-shared-0.1.1.crate",
+        "heck-0.5.0.crate",
+        "itoa-1.0.18.crate",
+        "libc-0.2.189.crate",
+        "once_cell-1.21.4.crate",
+        "openssl-0.10.81.crate",
+        "openssl-macros-0.1.1.crate",
+        "openssl-sys-0.9.117.crate",
+        "pem-4.0.0.crate",
+        "pkg-config-0.3.33.crate",
+        "portable-atomic-1.14.0.crate",
+        "proc-macro2-1.0.107.crate",
+        "pyo3-0.29.2.crate",
+        "pyo3-build-config-0.29.2.crate",
+        "pyo3-ffi-0.29.2.crate",
+        "pyo3-macros-0.29.2.crate",
+        "pyo3-macros-backend-0.29.2.crate",
+        "quote-1.0.47.crate",
+        "self_cell-1.3.0.crate",
+        "shlex-2.0.1.crate",
+        "syn-2.0.119.crate",
+        "target-lexicon-0.13.5.crate",
+        "unicode-ident-1.0.24.crate",
+        "vcpkg-0.2.15.crate"
+      ],
+      "rationale": "Wheel SBOMs for macOS arm64, Windows x64, and Linux x64/arm64 identify static OpenSSL 4.0.3. Include the exact sdist, release and infrastructure build recipes, OpenSSL release, locked Cargo registry sources, and Rust 1.98.1 library source."
+    },
+    "rpds-py": {
+      "version": "2026.9.1",
+      "files": [
+        "rpds_py-2026.9.1.tar.gz",
+        "rpds-py-2026.9.1-github-source.tar.gz",
+        "rust-src-1.98.1.tar.xz",
+        "rust-src-1.99.0.tar.xz",
+        "heck-0.5.0.crate",
+        "archery-1.2.3.crate",
+        "libc-0.2.177.crate",
+        "once_cell-1.21.3.crate",
+        "portable-atomic-1.11.1.crate",
+        "proc-macro2-1.0.103.crate",
+        "pyo3-0.29.3.crate",
+        "pyo3-build-config-0.29.3.crate",
+        "pyo3-ffi-0.29.3.crate",
+        "pyo3-macros-0.29.3.crate",
+        "pyo3-macros-backend-0.29.3.crate",
+        "quote-1.0.42.crate",
+        "rpds-1.2.1.crate",
+        "smallvec-1.15.1.crate",
+        "syn-2.0.111.crate",
+        "target-lexicon-0.13.3.crate",
+        "triomphe-0.1.16.crate",
+        "unicode-ident-1.0.22.crate"
+      ],
+      "rationale": "Include the exact sdist, upstream wheel build recipes, Cargo.lock registry sources, and both Rust library sources identified in the wheels: 1.98.1 for macOS arm64 and Windows x64, and 1.99.0 for Linux x64 and arm64."
+    }
+  },
+  "sources": [
+    {
+      "name": "aiofile",
+      "version": "3.12.3",
+      "file": "aiofile-3.12.3.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/14/31/edb06aabd8f8f0b56d659f30800795f40b93cba96be946ce179f6931e3a5/aiofile-3.12.3.tar.gz",
+      "sha256": "caa6aa746b5e47e2165f7abd741b6415e49cf4d44fddc0f61844612cc3924d41",
+      "size": 21600
+    },
+    {
+      "name": "annotated-doc",
+      "version": "0.0.5",
+      "file": "annotated_doc-0.0.5.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/5a/8e/38aa427ed5402449e226975b649c5dc73ccadfefeb95e6aecb8f8ea4b6b6/annotated_doc-0.0.5.tar.gz",
+      "sha256": "c7e58ce09192557605d8bbd92836d7e1d520ac9580096042c0bfd197efacf1bb",
+      "size": 10758
+    },
+    {
+      "name": "annotated-types",
+      "version": "0.8.0",
+      "file": "annotated_types-0.8.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/5f/56/a8120250d128bed162cd73c76d45f6ef9991f3e068f62a8ee060afa3104a/annotated_types-0.8.0.tar.gz",
+      "sha256": "13b2beaad985e05e2d6407ee4c4f35590b11f8d693a258a561055cac8f64cab7",
+      "size": 15893
+    },
+    {
+      "name": "anthropic",
+      "version": "0.122.0",
+      "file": "anthropic-0.122.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/fa/23/9987d70b74e3481d5bc5d2021d3e10fd5f60c1f7b54088ea86506d9b7f2b/anthropic-0.122.0.tar.gz",
+      "sha256": "ffec56ae96657c8d19fa575ec96f140f380c353a07ab7d61b92eb18ee6536601",
+      "size": 1021535
+    },
+    {
+      "name": "anyio",
+      "version": "4.14.2",
+      "file": "anyio-4.14.2.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/61/cc/a381afa6efea9f496eff839d4a6a1aed3bfafc7b3ab4b0d1b243a12573dd/anyio-4.14.2.tar.gz",
+      "sha256": "cfa139f3ed1a23ee8f88a145ddb5ac7605b8bbfd8592baacd7ce3d8bb4313c7f",
+      "size": 260176
+    },
+    {
+      "name": "attrs",
+      "version": "26.1.0",
+      "file": "attrs-26.1.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/9a/8e/82a0fe20a541c03148528be8cac2408564a6c9a0cc7e9171802bc1d26985/attrs-26.1.0.tar.gz",
+      "sha256": "d03ceb89cb322a8fd706d4fb91940737b6642aa36998fe130a9bc96c985eff32",
+      "size": 952055
+    },
+    {
+      "name": "authlib",
+      "version": "1.9.10",
+      "file": "authlib-1.9.10.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/a9/7c/e1963d10d1d7203ca913a20e377893ec27489db27f5115f25ff50ef7b5bd/authlib-1.9.10.tar.gz",
+      "sha256": "f7453c4a3f5975f94cc55223c4d48ff9c7d8d3b4e3d727ed2549edaeb9b85d50",
+      "size": 184323
+    },
+    {
+      "name": "backports-tarfile",
+      "version": "1.2.0",
+      "file": "backports_tarfile-1.2.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/86/72/cd9b395f25e290e633655a100af28cb253e4393396264a98bd5f5951d50f/backports_tarfile-1.2.0.tar.gz",
+      "sha256": "d75e02c268746e1b8144c278978b6e98e85de6ad16f8e4b0844a154557eca991",
+      "size": 86406
+    },
+    {
+      "name": "beartype",
+      "version": "0.23.1",
+      "file": "beartype-0.23.1.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/79/34/c0cfdaee9c796c8381439fed0fcab62810753b8b0adb1ec88fa7f41eaa5d/beartype-0.23.1.tar.gz",
+      "sha256": "8b805f246b32931c74f2b321ea0939fe5bb2ff43c12a3eff19cc4c854b832e1d",
+      "size": 1993714
+    },
+    {
+      "file": "build_libpq.sh",
+      "size": 7120,
+      "sha256": "2cb45ac4c8bb5e8fc3c738c597817bcb2d224bc66073d10023f15665bee9cb8b",
+      "source": "https://raw.githubusercontent.com/psycopg/psycopg/ea542c9534cc9841d50450e0c156b549cc6c805a/tools/ci/build_libpq.sh"
+    },
+    {
+      "name": "cachetools",
+      "version": "8.0.3",
+      "file": "cachetools-8.0.3.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/de/4a/e1204e16df86b6381abdba73cde2e59cda5fbedb110400f335c5dd86fade/cachetools-8.0.3.tar.gz",
+      "sha256": "79245d0d90464e29355f13658cd769e57d98ed06242d3c6fbd71796ca0938ef9",
+      "size": 52573
+    },
+    {
+      "file": "caio-0.12.10.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/66/66/a36d1367bd5ef70b6b97b2fb502f682106555e9e49e229f35c0a49d154d5/caio-0.12.10.tar.gz",
+      "sha256": "5cecc44c04d5c6291d98b61bdba999f49a7e58dff2d782b4bb0642dc6f7ecf58",
+      "size": 84118
+    },
+    {
+      "name": "certifi",
+      "version": "2026.7.22",
+      "file": "certifi-2026.7.22.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/a3/c2/24167ea9858356b47a87a50d39908bfdb72ceeefe0041586e704e5376b3a/certifi-2026.7.22.tar.gz",
+      "sha256": "741e2c3b351ddf169a738da9f2c048608ff7f2c5cc02f1ebc6b118bb090d5d55",
+      "size": 138112
+    },
+    {
+      "file": "cffi-2.1.1.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/9e/ef/008a1939e372c06329a3fce4279c02f328488f3526744906eeec3da7ad5f/cffi-2.1.1.tar.gz",
+      "sha256": "dd31f52ea1086513bb9df30f8fcee9b8918323ae067a3d5b78bc826a000712be",
+      "size": 530807
+    },
+    {
+      "name": "charset-normalizer",
+      "version": "3.5.1",
+      "file": "charset_normalizer-3.5.1.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/e5/3f/143b048436775b0f76ac3eec145c019e8173ccc2885c8f20319b996d5e83/charset_normalizer-3.5.1.tar.gz",
+      "sha256": "6117b84ea48435e5356dc737f5121485c30920ba43375fa7b434fd753df0eac3",
+      "size": 171764
+    },
+    {
+      "file": "cibuildwheel-4.2.0-pinned-docker-images.cfg",
+      "source": "https://raw.githubusercontent.com/pypa/cibuildwheel/v4.2.0/cibuildwheel/resources/pinned_docker_images.cfg",
+      "size": 4839,
+      "sha256": "26e626d5aa6057ef282a992db1bd9635a9d7779a1dcbc60b016dfa77331b7920"
+    },
+    {
+      "name": "click",
+      "version": "8.4.2",
+      "file": "click-8.4.2.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/76/d4/81420972a676e8ffea40450d8c8c92943e7218a78fe9b64359836cc9876b/click-8.4.2.tar.gz",
+      "sha256": "9a6cea6e60b17ebe0a44c5cc636d94f09bd66142c1cd7d8b4cd731c4917a15f6",
+      "size": 338000
+    },
+    {
+      "name": "colorama",
+      "version": "0.4.6",
+      "file": "colorama-0.4.6.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/d8/53/6f443c9a4a8358a93a6792e2acffb9d9d5cb0a5cfd8802644b7b1c9a02e4/colorama-0.4.6.tar.gz",
+      "sha256": "08695f5cb7ed6e0531a20572697297273c47b8cae5a63ffc6d6ed5c201be6e44",
+      "size": 27697
+    },
+    {
+      "file": "copy_to_binary.py",
+      "size": 1389,
+      "sha256": "522dcd9abd006606f8aa12ac8bf4cf3db15841618aa0bdca4b773525d07e9eb3",
+      "source": "https://raw.githubusercontent.com/psycopg/psycopg/ea542c9534cc9841d50450e0c156b549cc6c805a/tools/ci/copy_to_binary.py"
+    },
+    {
+      "file": "cryptography-50.0.2.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/9d/af/182eb91b0df3fe75c4d9f26fe70684569566745f6ba7e5c9c73a862c5252/cryptography-50.0.2.tar.gz",
+      "sha256": "7b46165bb56eb4704e2eaaf86f3c940d19154535d9b0ca7d6d590b04060e00d5",
+      "size": 880623
+    },
+    {
+      "name": "cyclopts",
+      "version": "5.5.3",
+      "file": "cyclopts-5.5.3.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/ca/08/3cac2b682eb7cf561fe886d8322b3b65025193ed8753877ad3d9616aca45/cyclopts-5.5.3.tar.gz",
+      "sha256": "784ddcc8847f69f96e6ff1b4222c8939ba8f47cea516b8eafb8f56c4a4fa5900",
+      "size": 258991
+    },
+    {
+      "file": "cyrus-sasl-2.1.26-24.el7_9.src.rpm",
+      "source": "https://vault.centos.org/7.9.2009/updates/Source/SPackages/cyrus-sasl-2.1.26-24.el7_9.src.rpm",
+      "size": 1782723,
+      "sha256": "c49472bd08c6060f53a9dace005b81cf466836790d2dcb407a536820f6319e77"
+    },
+    {
+      "name": "distro",
+      "version": "1.9.0",
+      "file": "distro-1.9.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/fc/f8/98eea607f65de6527f8a2e8885fc8015d3e6f5775df186e443e0964a11c3/distro-1.9.0.tar.gz",
+      "sha256": "2fa77c6fd8940f116ee1d6b94a2f90b13b5ea8d019b98bc8bafdcabcdd9bdbed",
+      "size": 60722
+    },
+    {
+      "name": "dnspython",
+      "version": "2.9.2",
+      "file": "dnspython-2.9.2.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/76/49/900383b471c645a3c397f47b3211d1fcecb3a540c98f683494cdf86b33de/dnspython-2.9.2.tar.gz",
+      "sha256": "8d4d39a513e649d634004ce4d39ade2352efcea472a0247535a5c2d18a9d7ba9",
+      "size": 455484
+    },
+    {
+      "name": "docstring_parser",
+      "version": "0.18.0",
+      "file": "docstring_parser-0.18.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/e0/4d/f332313098c1de1b2d2ff91cf2674415cc7cddab2ca1b01ae29774bd5fdf/docstring_parser-0.18.0.tar.gz",
+      "sha256": "292510982205c12b1248696f44959db3cdd1740237a968ea1e2e7a900eeb2015",
+      "size": 29341
+    },
+    {
+      "file": "e2fsprogs-1.42.9-19.el7.src.rpm",
+      "source": "https://vault.centos.org/7.9.2009/os/Source/SPackages/e2fsprogs-1.42.9-19.el7.src.rpm",
+      "size": 4765994,
+      "sha256": "718f64bd465d1770eaf6490157a861d3dba2846b4a636a67d27bd4d38e6b86cf"
+    },
+    {
+      "name": "email-validator",
+      "version": "2.4.0",
+      "file": "email_validator-2.4.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/c0/4d/f5e9d9de19f4b8f9e33d802fe3efb0ef96e88d4d6d45d604f335bef2f1ef/email_validator-2.4.0.tar.gz",
+      "sha256": "be487bc50bc3bd832a98515a55a15649d9bec06d954fa178663190714b6c4ee1",
+      "size": 55168
+    },
+    {
+      "name": "exceptiongroup",
+      "version": "1.3.2",
+      "file": "exceptiongroup-1.3.2.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/85/ac/f882fe3234606340c8729372da0fb98c634b97a560c9d375d9afea21496b/exceptiongroup-1.3.2.tar.gz",
+      "sha256": "ca82e69f0cb535fbde934885744b67669a3efddd50fe7bc00d3398839fcaddec",
+      "size": 34687
+    },
+    {
+      "name": "fastapi",
+      "version": "0.141.1",
+      "file": "fastapi-0.141.1.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/8a/02/91e3416a8fdd715abb903a952a6bec7cdd8d14eed55d415fc8595524c319/fastapi-0.141.1.tar.gz",
+      "sha256": "e8822fc40db1e1858054d7a949a888695bc9bdce70139178e33bd2871a453ca1",
+      "size": 425799
+    },
+    {
+      "name": "fastmcp",
+      "version": "3.4.4",
+      "file": "fastmcp-3.4.4.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/9c/f7/5188565d1b93ad611cbd80bf473e7ad669d1f3b689c4bedcd304e1ec3472/fastmcp-3.4.4.tar.gz",
+      "sha256": "378202e26ec15b23819d9a1c0d1b0ebda096bc712720532010a0b82a45c2b1df",
+      "size": 28796458
+    },
+    {
+      "name": "fastmcp-slim",
+      "version": "3.4.4",
+      "file": "fastmcp_slim-3.4.4.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/45/79/f35661c6a1d76dfbe17a079f912d96fffcfdd40fad5a9144bb9e7dfb1fdf/fastmcp_slim-3.4.4.tar.gz",
+      "sha256": "dcaa3e0be2127d7eacdce592c2ef0039204923dc0ec396454615cb4a3275b078",
+      "size": 590203
+    },
+    {
+      "name": "griffelib",
+      "version": "2.4.1",
+      "file": "griffelib-2.4.1.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/36/e2/0f5d8ed08766bc6dcd3eebf5a6623d83cbca33a6e4c90aef57156ce745ad/griffelib-2.4.1.tar.gz",
+      "sha256": "40c028dd2e623f464423f0e11e3c553158f1cf4f1368239a370534d73e1407ff",
+      "size": 245153
+    },
+    {
+      "name": "h11",
+      "version": "0.16.0",
+      "file": "h11-0.16.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/01/ee/02a2c011bdab74c6fb3c75474d40b3052059d95df7e73351460c8588d963/h11-0.16.0.tar.gz",
+      "sha256": "4e35b956cf45792e4caa5885e69fba00bdbc6ffafbfa020300e549b208ee5ff1",
+      "size": 101250
+    },
+    {
+      "name": "httpcore",
+      "version": "1.0.9",
+      "file": "httpcore-1.0.9.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/06/94/82699a10bca87a5556c9c59b5963f2d039dbd239f25bc2a63907a05a14cb/httpcore-1.0.9.tar.gz",
+      "sha256": "6e34463af53fd2ab5d807f399a9b45ea31c3dfa2276f15a2c3f00afff6e176e8",
+      "size": 85484
+    },
+    {
+      "name": "httptools",
+      "version": "0.8.0",
+      "file": "httptools-0.8.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/43/e5/d471fcb0e14523fe1c3f4ba58ca52480e7bd70ad7109a3846bc75892f7fb/httptools-0.8.0.tar.gz",
+      "sha256": "6b2a32f18d97e16e90827d7a819ffa8dbd8cc245fc4e1fa9d1095b54ef4bd999",
+      "size": 271342
+    },
+    {
+      "name": "httpx",
+      "version": "0.28.1",
+      "file": "httpx-0.28.1.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/b1/df/48c586a5fe32a0f01324ee087459e112ebb7224f646c0b5023f5e79e9956/httpx-0.28.1.tar.gz",
+      "sha256": "75e98c5f16b0f35b567856f597f06ff2270a374470a5c2392242528e3e3e42fc",
+      "size": 141406
+    },
+    {
+      "name": "httpx-sse",
+      "version": "0.4.3",
+      "file": "httpx_sse-0.4.3.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/0f/4c/751061ffa58615a32c31b2d82e8482be8dd4a89154f003147acee90f2be9/httpx_sse-0.4.3.tar.gz",
+      "sha256": "9b1ed0127459a66014aec3c56bebd93da3c1bc8bb6618c8082039a44889a755d",
+      "size": 15943
+    },
+    {
+      "name": "idna",
+      "version": "3.18",
+      "file": "idna-3.18.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/cd/63/9496c57188a2ee585e0f1db071d75089a11e98aa86eb99d9d7618fc1edce/idna-3.18.tar.gz",
+      "sha256": "ffb385a7e039654cef1ab9ef32c6fafe283c0c0467bba1d9029738ce4a14a848",
+      "size": 196711
+    },
+    {
+      "name": "importlib-metadata",
+      "version": "10.2.0",
+      "file": "importlib_metadata-10.2.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/a6/91/0ef39e4ef4407de276289a3759977ac3a8cc546f59c55d725750eae3f41b/importlib_metadata-10.2.0.tar.gz",
+      "sha256": "9413a2029fd9ca5669d27f1386071bbfe3c7ebca0545692ec975088241fe1d79",
+      "size": 72457
+    },
+    {
+      "name": "jaraco-classes",
+      "version": "3.4.0",
+      "file": "jaraco.classes-3.4.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/06/c0/ed4a27bc5571b99e3cff68f8a9fa5b56ff7df1c2251cc715a652ddd26402/jaraco.classes-3.4.0.tar.gz",
+      "sha256": "47a024b51d0239c0dd8c8540c6c7f484be3b8fcf0b2d85c13825780d3b3f3acd",
+      "size": 11780
+    },
+    {
+      "name": "jaraco-context",
+      "version": "6.1.2",
+      "file": "jaraco_context-6.1.2.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/af/50/4763cd07e722bb6285316d390a164bc7e479db9d90daa769f22578f698b4/jaraco_context-6.1.2.tar.gz",
+      "sha256": "f1a6c9d391e661cc5b8d39861ff077a7dc24dc23833ccee564b234b81c82dfe3",
+      "size": 16801
+    },
+    {
+      "name": "jaraco-functools",
+      "version": "4.6.0",
+      "file": "jaraco_functools-4.6.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/6c/1f/c23395957d41ccf27c4e535c3d334c4051e5395b3752057ba4cbaec35c56/jaraco_functools-4.6.0.tar.gz",
+      "sha256": "880c577ec9720b3a052d5bc611fb9f2269b3d87902ef42440df443b88e443280",
+      "size": 20837
+    },
+    {
+      "name": "jeepney",
+      "version": "0.9.0",
+      "file": "jeepney-0.9.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/7b/6f/357efd7602486741aa73ffc0617fb310a29b588ed0fd69c2399acbb85b0c/jeepney-0.9.0.tar.gz",
+      "sha256": "cf0e9e845622b81e4a28df94c40345400256ec608d0e55bb8a3feaa9163f5732",
+      "size": 106758
+    },
+    {
+      "name": "jiter",
+      "version": "0.16.0",
+      "file": "jiter-0.16.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/1d/1f/10936e16d8860c70698a1aa939a46aa0224813b782bce4e000e637da0b2d/jiter-0.16.0.tar.gz",
+      "sha256": "7b24c3492c5f4f84a37946ad9cf504910cf6a782d6a4e0689b6673c5894b4a1c",
+      "size": 176431
+    },
+    {
+      "name": "joserfc",
+      "version": "1.8.0",
+      "file": "joserfc-1.8.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/74/31/5c3f27e82c92a7bbe1f028033ff19e0251540395c9be244c01a50de42bdb/joserfc-1.8.0.tar.gz",
+      "sha256": "cbf03cb2c6db8cc5289f1ef8718842e53dba244b4c0de5fefa0c0eaee4bde8db",
+      "size": 241023
+    },
+    {
+      "name": "jsonpatch",
+      "version": "1.33",
+      "file": "jsonpatch-1.33.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/42/78/18813351fe5d63acad16aec57f94ec2b70a09e53ca98145589e185423873/jsonpatch-1.33.tar.gz",
+      "sha256": "9fcd4009c41e6d12348b4a0ff2563ba56a2923a7dfee731d004e212e1ee5030c",
+      "size": 21699
+    },
+    {
+      "name": "jsonpointer",
+      "version": "3.1.1",
+      "file": "jsonpointer-3.1.1.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/18/c7/af399a2e7a67fd18d63c40c5e62d3af4e67b836a2107468b6a5ea24c4304/jsonpointer-3.1.1.tar.gz",
+      "sha256": "0b801c7db33a904024f6004d526dcc53bbb8a4a0f4e32bfd10beadf60adf1900",
+      "size": 9068
+    },
+    {
+      "name": "jsonref",
+      "version": "1.1.0",
+      "file": "jsonref-1.1.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/aa/0d/c1f3277e90ccdb50d33ed5ba1ec5b3f0a242ed8c1b1a85d3afeb68464dca/jsonref-1.1.0.tar.gz",
+      "sha256": "32fe8e1d85af0fdefbebce950af85590b22b60f9e95443176adbde4e1ecea552",
+      "size": 8814
+    },
+    {
+      "name": "jsonschema",
+      "version": "4.26.0",
+      "file": "jsonschema-4.26.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/b3/fc/e067678238fa451312d4c62bf6e6cf5ec56375422aee02f9cb5f909b3047/jsonschema-4.26.0.tar.gz",
+      "sha256": "0c26707e2efad8aa1bfc5b7ce170f3fccc2e4918ff85989ba9ffa9facb2be326",
+      "size": 366583
+    },
+    {
+      "name": "jsonschema-path",
+      "version": "0.5.0",
+      "file": "jsonschema_path-0.5.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/39/79/cd02a4df6d9270efdc7d3feefe6edd730b0820c39eeaa107a2faee8322d5/jsonschema_path-0.5.0.tar.gz",
+      "sha256": "493b156ba895c97602655b620a8456caa2ce08c1aa389f5a7addec065e6e855c",
+      "size": 19597
+    },
+    {
+      "name": "jsonschema-specifications",
+      "version": "2025.9.1",
+      "file": "jsonschema_specifications-2025.9.1.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/19/74/a633ee74eb36c44aa6d1095e7cc5569bebf04342ee146178e2d36600708b/jsonschema_specifications-2025.9.1.tar.gz",
+      "sha256": "b540987f239e745613c7a9176f3edb72b832a4ac465cf02712288397832b5e8d",
+      "size": 32855
+    },
+    {
+      "name": "keyring",
+      "version": "25.7.0",
+      "file": "keyring-25.7.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/43/4b/674af6ef2f97d56f0ab5153bf0bfa28ccb6c3ed4d1babf4305449668807b/keyring-25.7.0.tar.gz",
+      "sha256": "fe01bd85eb3f8fb3dd0405defdeac9a5b4f6f0439edbb3149577f244a2e8245b",
+      "size": 63516
+    },
+    {
+      "file": "keyutils-1.5.8-3.el7.src.rpm",
+      "source": "https://vault.centos.org/7.9.2009/os/Source/SPackages/keyutils-1.5.8-3.el7.src.rpm",
+      "size": 77575,
+      "sha256": "eff16e16f707fd28436afe4cf7b7c2e34b9f827e7f6beacf3c6eecbf74e9f850"
+    },
+    {
+      "file": "krb5-1.15.1-55.el7_9.src.rpm",
+      "source": "https://vault.centos.org/7.9.2009/updates/Source/SPackages/krb5-1.15.1-55.el7_9.src.rpm",
+      "size": 11554886,
+      "sha256": "d154824d46dff5aece0cdb8e4c9df299058bacadbaf7fb16be8d9163ca2814bb"
+    },
+    {
+      "file": "krb5-1.22.2.tar.gz",
+      "source": "https://kerberos.org/dist/krb5/1.22/krb5-1.22.2.tar.gz",
+      "size": 8747729,
+      "sha256": "3243ffbc8ea4d4ac22ddc7dd2a1dc54c57874c40648b60ff97009763554eaf13"
+    },
+    {
+      "name": "langchain-core",
+      "version": "1.5.5",
+      "file": "langchain_core-1.5.5.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/e5/c1/c226367fdf92a173c8b520d0b3583a0aaf4c3fe4952010f680e49d88589d/langchain_core-1.5.5.tar.gz",
+      "sha256": "c08d78176113867e9a76acc1007d641cd68fa5682e9e0018980d062b4ae0777e",
+      "size": 983166
+    },
+    {
+      "name": "langchain-protocol",
+      "version": "0.0.18",
+      "file": "langchain_protocol-0.0.18.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/d2/59/b5959aea96faa9146e2e49a7a22882b3528c62efafe9a6a95beab30c2305/langchain_protocol-0.0.18.tar.gz",
+      "sha256": "ec3e11782f1ed0c9db38e5a9ed01b0e7a0d3fba406faa8aef6594b73c56a63e6",
+      "size": 6150
+    },
+    {
+      "name": "langgraph",
+      "version": "1.2.11",
+      "file": "langgraph-1.2.11.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/56/0d/c8e7ee98896659e1b6555db0ab115a9ca899844744645d5d894032bab1d7/langgraph-1.2.11.tar.gz",
+      "sha256": "9ecfe11e50d338b34b15cf4d8a442642de103e8ae6971320efba84e4542eb363",
+      "size": 725753
+    },
+    {
+      "name": "langgraph-checkpoint",
+      "version": "4.2.0",
+      "file": "langgraph_checkpoint-4.2.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/dc/e1/089c4c9e0a2fec7f883f82ae8e6a727138d50074cfeb6644bc2d13b1019b/langgraph_checkpoint-4.2.0.tar.gz",
+      "sha256": "51a593b6bee684b0818e5d6e58e28ab340c6db7794575056ce7bd1b746a84ed7",
+      "size": 180239
+    },
+    {
+      "name": "langgraph-prebuilt",
+      "version": "1.1.0",
+      "file": "langgraph_prebuilt-1.1.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/29/66/ed9b93f56bc17ef22d551892f0ac2b225a97fe0fcf23a511b857f70d590b/langgraph_prebuilt-1.1.0.tar.gz",
+      "sha256": "3c579cf6eed2d17f9c157c2d0fcaddcd8688524e7022d3b22b37a3bf4589d528",
+      "size": 178833
+    },
+    {
+      "name": "langgraph-sdk",
+      "version": "0.4.2",
+      "file": "langgraph_sdk-0.4.2.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/b4/2b/bd8ac26d4e97f6df88ef05ce5b6a38945a3903e1025d926f4752aa88aa97/langgraph_sdk-0.4.2.tar.gz",
+      "sha256": "b88f0f5f6328ac0680d6790614a905b2bcfa257f2276dba4e38f0e86db0aa738",
+      "size": 348327
+    },
+    {
+      "name": "langsmith",
+      "version": "0.11.0",
+      "file": "langsmith-0.11.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/5b/62/a917e87073767db8ca335c3f5a42fb4c5336509b8d5b03e165e46da47e70/langsmith-0.11.0.tar.gz",
+      "sha256": "7339f90e6fd9a1a009445b5084a7a0e56a8b6f17305ee5d7e8c5e7582217854f",
+      "size": 4805612
+    },
+    {
+      "name": "lazy-importer",
+      "version": "0.1.0",
+      "file": "lazy_importer-0.1.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/d9/23/d2c8308466a6831043ac3518e480c2e1a06b21a13e0a8f6542ab29cf592a/lazy_importer-0.1.0.tar.gz",
+      "sha256": "b2e296716ce015c0cd80e57b940e52727c5b934b34b8656d5ce06bdd0ee5fbdd",
+      "size": 84008
+    },
+    {
+      "file": "libselinux-2.5-15.el7.src.rpm",
+      "source": "https://vault.centos.org/7.9.2009/os/Source/SPackages/libselinux-2.5-15.el7.src.rpm",
+      "size": 311489,
+      "sha256": "978ed00b9c7ca78a51e0aff48070c69ebe4fbfca0e64f618627ebdbe8786a089"
+    },
+    {
+      "file": "libxcrypt-4.5.2.tar.xz",
+      "source": "https://github.com/besser82/libxcrypt/releases/download/v4.5.2/libxcrypt-4.5.2.tar.xz",
+      "size": 669820,
+      "sha256": "71513a31c01a428bccd5367a32fd95f115d6dac50fb5b60c779d5c7942aec071"
+    },
+    {
+      "file": "manylinux-56f2155efd8e-source.tar.gz",
+      "source": "https://codeload.github.com/pypa/manylinux/tar.gz/56f2155efd8e4d20239acc8d31b6ad0249125403",
+      "size": 143043,
+      "sha256": "0397762e6b76e7d086c9883aa2b9a462bf78de7c51dd1e798727121a36ef3356"
+    },
+    {
+      "name": "markdown-it-py",
+      "version": "4.3.0",
+      "file": "markdown_it_py-4.3.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/16/fc/cee2c45553c9a9bf77d8b0c391560c556d7ed756b1f0bb35eb5d48db09ea/markdown_it_py-4.3.0.tar.gz",
+      "sha256": "91a58fa5b72c71a40cf7177250fd767480d7a2bb3ac426ccfb76fb90305fdaaa",
+      "size": 242701
+    },
+    {
+      "name": "mcp",
+      "version": "1.30.0",
+      "file": "mcp-1.30.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/ba/93/0142dc84a666daf8ad51a34268f34c12fd6fda4f3810c4be2504eecc8212/mcp-1.30.0.tar.gz",
+      "sha256": "445414625fce5c295faa505bb11bacece661ab6f4028d57c935db57820b7a3e4",
+      "size": 680511
+    },
+    {
+      "name": "mdurl",
+      "version": "0.1.2",
+      "file": "mdurl-0.1.2.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/d6/54/cfe61301667036ec958cb99bd3efefba235e65cdeb9c84d24a8293ba1d90/mdurl-0.1.2.tar.gz",
+      "sha256": "bb413d29f5eea38f31dd4754dd7377d4465116fb207585f97bf925588687c1ba",
+      "size": 8729
+    },
+    {
+      "name": "more-itertools",
+      "version": "11.2.1",
+      "file": "more_itertools-11.2.1.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/52/b8/c63995bebbb9ac9c059350e0fb8c82c2420c85aeca7d34e40aecf3df9281/more_itertools-11.2.1.tar.gz",
+      "sha256": "cbf08fd0af284dc69718b9b76a8e6203df624d70209ea511e4219d350c856f63",
+      "size": 154133
+    },
+    {
+      "name": "openai",
+      "version": "2.54.0",
+      "file": "openai-2.54.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/50/9a/8c75e8c8a5b407a0586faeb2afac91674ff955c191ecc1d6d3b6669f6788/openai-2.54.0.tar.gz",
+      "sha256": "e3e6f8bc1ba30ddf381ace1a14340eed381cb984a1a59bd0f34b5be3b5d49cfa",
+      "size": 1100285
+    },
+    {
+      "name": "openapi-pydantic",
+      "version": "0.6.0",
+      "file": "openapi_pydantic-0.6.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/2b/32/0c9bd3e4e847cd6117b64dbef4cf810faa9cdbd6689323b811569cc8a1b8/openapi_pydantic-0.6.0.tar.gz",
+      "sha256": "11f3ac6ad41521fc156381ec587246b0c0ecea523bd9565ed74d3e7fac9d91cd",
+      "size": 1667049
+    },
+    {
+      "file": "openldap-2.6.14.tgz",
+      "source": "https://www.openldap.org/software/download/OpenLDAP/openldap-release/openldap-2.6.14.tgz",
+      "size": 6524817,
+      "sha256": "806dcd21d366428187fba3278da773d5930f774852c9e92517f950d585f19107"
+    },
+    {
+      "file": "openssl-3.5.8-tagged-source.tar.gz",
+      "source": "https://codeload.github.com/openssl/openssl/tar.gz/refs/tags/openssl-3.5.8",
+      "size": 53396153,
+      "sha256": "59f86483992995df5a213df38d93f31eeafe3b34599309b3e088ba67ca0aad9c"
+    },
+    {
+      "file": "openssl-3.6.3-tagged-source.tar.gz",
+      "source": "https://codeload.github.com/openssl/openssl/tar.gz/refs/tags/openssl-3.6.3",
+      "size": 55132237,
+      "sha256": "c5524dd6bfaa8e8ff0f1be885c390d14f3ff0bd2de62a7311b65fcbb75cb7546"
+    },
+    {
+      "name": "opentelemetry-api",
+      "version": "1.45.2",
+      "file": "opentelemetry_api-1.45.2.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/19/14/cf3a6b6448849656e1e5f4e2101f3988dc6789724050096aba1bc5ccf592/opentelemetry_api-1.45.2.tar.gz",
+      "sha256": "d7b0008e21e5fd61cbe7a7f34ca3b6905a78ab677d9bc395e299359c75cda6b4",
+      "size": 73277
+    },
+    {
+      "file": "orjson-3.12.0.tar.gz",
+      "size": 4142915,
+      "sha256": "d14203fb1aae2ad9b3d52f8a0e82aeb10197ef1c9bc61da7f358bd70b00123d5",
+      "source": "https://files.pythonhosted.org/packages/0f/f3/742fb1f62b825f2c010697eaf4e828004bc2a81e7e806666989c132c7c42/orjson-3.12.0.tar.gz",
+      "purpose": "Source for declared MPL-covered components; upstream archive retains license texts"
+    },
+    {
+      "name": "ormsgpack",
+      "version": "1.12.2",
+      "file": "ormsgpack-1.12.2.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/12/0c/f1761e21486942ab9bb6feaebc610fa074f7c5e496e6962dea5873348077/ormsgpack-1.12.2.tar.gz",
+      "sha256": "944a2233640273bee67521795a73cf1e959538e0dfb7ac635505010455e53b33",
+      "size": 39031
+    },
+    {
+      "file": "packages-bin.yml",
+      "size": 9121,
+      "sha256": "763c6ab0014cee4c1a1263f2c943dd7683bc6c9a56231b3fc77a41ffcbe168f5",
+      "source": "https://raw.githubusercontent.com/psycopg/psycopg/ea542c9534cc9841d50450e0c156b549cc6c805a/.github/workflows/packages-bin.yml"
+    },
+    {
+      "name": "packaging",
+      "version": "26.3",
+      "file": "packaging-26.3.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/7d/fa/3944b40b07da9ce895c0e6303a5ab7d53da063554f534556b134a54d6093/packaging-26.3.tar.gz",
+      "sha256": "94edc256424af38762eb31306eed28beb9f0efc50a8837492c9d6fd6004aed79",
+      "size": 313412
+    },
+    {
+      "name": "pathable",
+      "version": "0.6.0",
+      "file": "pathable-0.6.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/66/f3/5a20387de9bcd0607871bfc2198ee0e15836da7baa4592ccd7f24c27c986/pathable-0.6.0.tar.gz",
+      "sha256": "6404b8b82aef5ff0fd478934137128b99b12212ba35afdde5525ca4f8388ea58",
+      "size": 18970
+    },
+    {
+      "file": "pcre-8.32-17.el7.src.rpm",
+      "source": "https://vault.centos.org/7.9.2009/os/Source/SPackages/pcre-8.32-17.el7.src.rpm",
+      "size": 1428012,
+      "sha256": "b96493d8ea6def2e9a40dade4feedcea2b4bbfe8ce4c13a3465e99f21ef2c43d"
+    },
+    {
+      "file": "pglast-7.18.tar.gz",
+      "size": 3414276,
+      "sha256": "18b52362cea47c87025d031015232da555c70e34762a351633ae040db1ec3c01",
+      "source": "https://files.pythonhosted.org/packages/e6/67/fdd5a7f256704a457039423f16bba3bfc14d52672e607217816738230125/pglast-7.18.tar.gz"
+    },
+    {
+      "name": "platformdirs",
+      "version": "4.14.9",
+      "file": "platformdirs-4.14.9.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/d6/96/549558270586699a271a18b1111482dc3fc39baa0ef61d183e230d2c961d/platformdirs-4.14.9.tar.gz",
+      "sha256": "c6b188e03ffd4dfe1bf8c4bcb47cd94711af244a9852dbff60297bd753684d5d",
+      "size": 87729
+    },
+    {
+      "file": "postgresql-18.4-tagged-source.tar.gz",
+      "source": "https://codeload.github.com/postgres/postgres/tar.gz/refs/tags/REL_18_4",
+      "size": 29869644,
+      "sha256": "9b4f86dd2ac00b914582e9893d1bad1f54bc9be7108fa794318b8184f921ec08"
+    },
+    {
+      "file": "postgresql-18.6-tagged-source.tar.gz",
+      "source": "https://codeload.github.com/postgres/postgres/tar.gz/refs/tags/REL_18_6",
+      "size": 29996378,
+      "sha256": "ff9b1187e3ab120282b9f3e09a5efba2425838b3a843150c5cb2f019f47ac400"
+    },
+    {
+      "name": "prompt-toolkit",
+      "version": "3.0.53",
+      "file": "prompt_toolkit-3.0.53.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/7d/ea/39b988c938f75cb75d7045b5c69f8bfed47ee2152c8837fb403de29d6fb8/prompt_toolkit-3.0.53.tar.gz",
+      "sha256": "9ec8a0ad96d5c56148b3f914aa79c1564c3fde5d2e6b876e7bc327e353cf8fa6",
+      "size": 435492
+    },
+    {
+      "file": "psycopg-3.3.5.tar.gz",
+      "size": 166508,
+      "sha256": "d0a3d9ccf5788af054cbd745278cb02401b5c312aeaafbf2c6144460aec47da4",
+      "source": "https://files.pythonhosted.org/packages/72/73/8fb739d0f6bba247b9b93c9840c402a4f88545be5f1d4b02b23366371c00/psycopg-3.3.5.tar.gz"
+    },
+    {
+      "file": "psycopg-source-ea542c9534cc.tar.gz",
+      "size": 759772,
+      "sha256": "a604bf855778b317c196f1daf8de912ee23c28b9ec4d64eca875cce977bbf66f",
+      "source": "https://codeload.github.com/psycopg/psycopg/tar.gz/ea542c9534cc9841d50450e0c156b549cc6c805a"
+    },
+    {
+      "file": "psycopg_c-3.3.5.tar.gz",
+      "size": 694569,
+      "sha256": "5e11edaa0040a64d0af351a8fd3e276a824cd92fe34abc350cd67aa07ad36c55",
+      "source": "https://files.pythonhosted.org/packages/21/7b/5da2274bdbfed6b02aea463e2b803b8d4406bbc9d6c6f6bfd7122492254f/psycopg_c-3.3.5.tar.gz"
+    },
+    {
+      "name": "py-key-value-aio",
+      "version": "0.4.6",
+      "file": "py_key_value_aio-0.4.6.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/ca/99/c346e3474853801ec5ecf4c3ee60cfc6060327ebc31424df4e346620dde4/py_key_value_aio-0.4.6.tar.gz",
+      "sha256": "267c03c3e24cb99d3097612f8a5cfd8e11785c6a2975e272db0e303ea1850bfd",
+      "size": 112876
+    },
+    {
+      "name": "pycparser",
+      "version": "3.12",
+      "file": "pycparser-3.12.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/cb/27/eeb9f307bf07060f3d9f9aa0fb8c15b01bdfded0a941e4b2719c7f94cacd/pycparser-3.12.tar.gz",
+      "sha256": "f03387877eab82ce01bbdfd0ba7252ee55a90b1c708d5129e2ce915475cf1db6",
+      "size": 158785
+    },
+    {
+      "name": "pydantic",
+      "version": "2.13.4",
+      "file": "pydantic-2.13.4.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/18/a5/b60d21ac674192f8ab0ba4e9fd860690f9b4a6e51ca5df118733b487d8d6/pydantic-2.13.4.tar.gz",
+      "sha256": "c40756b57adaa8b1efeeced5c196f3f3b7c435f90e84ea7f443901bec8099ef6",
+      "size": 844775
+    },
+    {
+      "name": "pydantic_core",
+      "version": "2.46.4",
+      "file": "pydantic_core-2.46.4.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/9d/56/921726b776ace8d8f5db44c4ef961006580d91dc52b803c489fafd1aa249/pydantic_core-2.46.4.tar.gz",
+      "sha256": "62f875393d7f270851f20523dd2e29f082bcc82292d66db2b64ea71f64b6e1c1",
+      "size": 471464
+    },
+    {
+      "name": "pydantic-settings",
+      "version": "2.15.0",
+      "file": "pydantic_settings-2.15.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/68/ca/31c57507b13119d7d3cfa1576dad2911a4861e3be07b579395f4e9d393f9/pydantic_settings-2.15.0.tar.gz",
+      "sha256": "694b793e84f766ba76a90ebdefc01d0a9a045dab0382bee70393da93712ad117",
+      "size": 261253
+    },
+    {
+      "name": "pygments",
+      "version": "2.20.0",
+      "file": "pygments-2.20.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/c3/b2/bc9c9196916376152d655522fdcebac55e66de6603a76a02bca1b6414f6c/pygments-2.20.0.tar.gz",
+      "sha256": "6757cd03768053ff99f3039c1a36d6c0aa0b263438fcab17520b30a303a82b5f",
+      "size": 4955991
+    },
+    {
+      "name": "pyjwt",
+      "version": "2.15.1",
+      "file": "pyjwt-2.15.1.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/43/ea/5194e52748b0da83d71e082d75496eaec6e58f419f5e184786ded517e6a9/pyjwt-2.15.1.tar.gz",
+      "sha256": "4f259e80cdfb6b3fc18a7de51fd1ef9ec79652f25019bae68975ca2468a34df8",
+      "size": 121252
+    },
+    {
+      "name": "pyperclip",
+      "version": "1.11.0",
+      "file": "pyperclip-1.11.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/e8/52/d87eba7cb129b81563019d1679026e7a112ef76855d6159d24754dbd2a51/pyperclip-1.11.0.tar.gz",
+      "sha256": "244035963e4428530d9e3a6101a1ef97209c6825edab1567beac148ccc1db1b6",
+      "size": 12185
+    },
+    {
+      "name": "python-dotenv",
+      "version": "1.2.2",
+      "file": "python_dotenv-1.2.2.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/82/ed/0301aeeac3e5353ef3d94b6ec08bbcabd04a72018415dcb29e588514bba8/python_dotenv-1.2.2.tar.gz",
+      "sha256": "2c371a91fbd7ba082c2c1dc1f8bf89ca22564a087c2c287cd9b662adde799cf3",
+      "size": 50135
+    },
+    {
+      "name": "python-multipart",
+      "version": "0.0.34",
+      "file": "python_multipart-0.0.34.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/7e/c0/c753d487a83d873f6946cee6cbc26cea3fe59a476ad0de99a14938a2fbd8/python_multipart-0.0.34.tar.gz",
+      "sha256": "b998ae90ca6e1e363261ce2e0e230281b8af53867b757970abd69ee9edcd843a",
+      "size": 52456
+    },
+    {
+      "name": "pywin32",
+      "version": "312",
+      "file": "pywin32-312-tagged-source.tar.gz",
+      "source": "https://codeload.github.com/mhammond/pywin32/tar.gz/2a277cb5552756c2b4d42b524dc36d25e0bb6354",
+      "sha256": "c5900d127ffd1b4594080925e343725f8b896423d57e96f66863f443e9098da6",
+      "size": 4812587
+    },
+    {
+      "name": "pywin32-ctypes",
+      "version": "0.2.3",
+      "file": "pywin32-ctypes-0.2.3.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/85/9f/01a1a99704853cb63f253eea009390c88e7131c67e66a0a02099a8c917cb/pywin32-ctypes-0.2.3.tar.gz",
+      "sha256": "d162dc04946d704503b2edc4d55f3dba5c1d539ead017afa00142c38b9885755",
+      "size": 29471
+    },
+    {
+      "name": "PyYAML",
+      "version": "6.0.3",
+      "file": "pyyaml-6.0.3.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/05/8e/961c0007c59b8dd7729d542c61a4d537767a59645b82a0b521206e1e25c2/pyyaml-6.0.3.tar.gz",
+      "sha256": "d76623373421df22fb4cf8817020cbb7ef15c725b9d5e45f17e189bfc384190f",
+      "size": 130960
+    },
+    {
+      "name": "referencing",
+      "version": "0.37.0",
+      "file": "referencing-0.37.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/22/f5/df4e9027acead3ecc63e50fe1e36aca1523e1719559c499951bb4b53188f/referencing-0.37.0.tar.gz",
+      "sha256": "44aefc3142c5b842538163acb373e24cce6632bd54bdb01b21ad5863489f50d8",
+      "size": 78036
+    },
+    {
+      "name": "requests",
+      "version": "2.34.2",
+      "file": "requests-2.34.2.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/ac/c3/e2a2b89f2d3e2179abd6d00ebd70bff6273f37fb3e0cc209f48b39d00cbf/requests-2.34.2.tar.gz",
+      "sha256": "f288924cae4e29463698d6d60bc6a4da69c89185ad1e0bcc4104f584e960b9ed",
+      "size": 142856
+    },
+    {
+      "name": "requests-toolbelt",
+      "version": "1.0.0",
+      "file": "requests-toolbelt-1.0.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/f3/61/d7545dafb7ac2230c70d38d31cbfe4cc64f7144dc41f6e4e4b78ecd9f5bb/requests-toolbelt-1.0.0.tar.gz",
+      "sha256": "7681a0a3d047012b5bdc0ee37d7f8f07ebe76ab08caeccfc3921ce23c88d5bc6",
+      "size": 206888
+    },
+    {
+      "name": "rich",
+      "version": "15.0.0",
+      "file": "rich-15.0.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/c0/8f/0722ca900cc807c13a6a0c696dacf35430f72e0ec571c4275d2371fca3e9/rich-15.0.0.tar.gz",
+      "sha256": "edd07a4824c6b40189fb7ac9bc4c52536e9780fbbfbddf6f1e2502c31b068c36",
+      "size": 230680
+    },
+    {
+      "name": "rich-rst",
+      "version": "2.2.0",
+      "file": "rich_rst-2.2.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/cf/0e/faf7c7e36630561e3e9611730c47510cd972dd5fde8f95941ff78f76accd/rich_rst-2.2.0.tar.gz",
+      "sha256": "b1e6a67f8f694a6f36035624bf73e2b1a0a4be13edaf3ba5e654d9758b61073a",
+      "size": 326270
+    },
+    {
+      "file": "rpds_py-2026.9.1.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/42/68/3bd46b8a5e01d3c2ebdf9c5e9497912e3fe0cde02bac21a7130ca866e403/rpds_py-2026.9.1.tar.gz",
+      "sha256": "4793ef7f78268b124b73fa933440f01d258bbae01de9fa53e9080c9ab0425a12",
+      "size": 63948
+    },
+    {
+      "name": "secretstorage",
+      "version": "3.5.0",
+      "file": "secretstorage-3.5.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/1c/03/e834bcd866f2f8a49a85eaff47340affa3bfa391ee9912a952a1faa68c7b/secretstorage-3.5.0.tar.gz",
+      "sha256": "f04b8e4689cbce351744d5537bf6b1329c6fc68f91fa666f60a380edddcd11be",
+      "size": 19884
+    },
+    {
+      "name": "sniffio",
+      "version": "1.3.1",
+      "file": "sniffio-1.3.1.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/a2/87/a6771e1546d97e7e041b6ae58d80074f81b7d5121207425c964ddf5cfdbd/sniffio-1.3.1.tar.gz",
+      "sha256": "f4324edc670a0f49750a81b895f35c3adb843cca46f0530f79fc1babb23789dc",
+      "size": 20372
+    },
+    {
+      "name": "sse-starlette",
+      "version": "3.7.1",
+      "file": "sse_starlette-3.7.1.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/12/c0/eb8c9eec5c0e29ce2a1c4d4654ddfb06c77b52b4db63ab40226198456be6/sse_starlette-3.7.1.tar.gz",
+      "sha256": "9a8256e3e80a0fdc8d1dec14f2bb0b3f304c99f23a6d4d26c61ff50145761597",
+      "size": 45764
+    },
+    {
+      "name": "starlette",
+      "version": "1.6.0",
+      "file": "starlette-1.6.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/b5/b4/205b0d5241d934e8add0c38aa924c4f9fb7330834ff11e5444db964ec3f9/starlette-1.6.0.tar.gz",
+      "sha256": "d4e3ac5e546444960c710297a3c9fc3f7ebae1b7e963f3d36173b49da535be9b",
+      "size": 2716969
+    },
+    {
+      "name": "tenacity",
+      "version": "9.1.4",
+      "file": "tenacity-9.1.4.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/47/c6/ee486fd809e357697ee8a44d3d69222b344920433d3b6666ccd9b374630c/tenacity-9.1.4.tar.gz",
+      "sha256": "adb31d4c263f2bd041081ab33b498309a57c77f9acf2db65aadf0898179cf93a",
+      "size": 49413
+    },
+    {
+      "name": "tqdm",
+      "version": "4.70.0",
+      "file": "tqdm-4.70.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/21/3b/6c24bec5be5e743ffd99576daa5cc077722fc7d5bbc00bd133fa0c698dc6/tqdm-4.70.0.tar.gz",
+      "sha256": "55b0b0dbd97462d06ebee91e4dac24ed4d4702be82b24f07e6c1d27e08cea220",
+      "size": 795438
+    },
+    {
+      "name": "typing_extensions",
+      "version": "4.16.0",
+      "file": "typing_extensions-4.16.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/f6/cc/6253133b5bb138fc3306cebfbda2c520f545d36b5be2c7255cc528bb45d6/typing_extensions-4.16.0.tar.gz",
+      "sha256": "dc983d19a509c94dba722ee6abd33940f7c05a89e243c47e907eb4db6f1a43e5",
+      "size": 113555
+    },
+    {
+      "name": "typing-inspection",
+      "version": "0.4.4",
+      "file": "typing_inspection-0.4.4.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/a3/26/b09b8010994eccc3c09092e6b34058f36a460eea2d4c3e8b910c695975a0/typing_inspection-0.4.4.tar.gz",
+      "sha256": "547274fa6b0a561ccf549cc9524b999a578e737d015d8709d021f9d0d13bea47",
+      "size": 76928
+    },
+    {
+      "name": "tzdata",
+      "version": "2026.3",
+      "file": "tzdata-2026.3.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/92/ff/5a28bdfd8c3ebec42564ac7d0e54ca3db65044a9314a97f9564fa7a1e926/tzdata-2026.3.tar.gz",
+      "sha256": "4a1518b8993086a7982523e071643f3c0e5f213e75b21318e78bcabfff9d1415",
+      "size": 198674
+    },
+    {
+      "name": "uncalled-for",
+      "version": "0.6.2",
+      "file": "uncalled_for-0.6.2.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/a3/60/993a9757dc4a41727351828dc784e66fd467ed81d46cbec25d44cae69657/uncalled_for-0.6.2.tar.gz",
+      "sha256": "58835db667a85408c7b6d6ad8dfdd74d7713d3be669b46396ba3d2c6a889242d",
+      "size": 73820
+    },
+    {
+      "name": "urllib3",
+      "version": "2.8.0",
+      "file": "urllib3-2.8.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/e3/05/b17359e1cefb4f909b5e40b1b90a496d987258916dbbf88e842c729f510e/urllib3-2.8.0.tar.gz",
+      "sha256": "63bf2ead4c879426ebf22ef2a781eeb4aa3b4ae798a0435506f8687fd5bb9b63",
+      "size": 458972
+    },
+    {
+      "name": "uuid_utils",
+      "version": "0.17.0",
+      "file": "uuid_utils-0.17.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/e7/91/63938e0e7e7876658e5e40178e7c0735b53527886fe11797a11699c55edd/uuid_utils-0.17.0.tar.gz",
+      "sha256": "abb5667a36119019b3fa320c4d10c21ebccfcc87c8a739e6a0056cee7f48dde2",
+      "size": 43220
+    },
+    {
+      "name": "uvicorn",
+      "version": "0.52.3",
+      "file": "uvicorn-0.52.3.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/2e/28/64ca011edf31c715b4fad359c587ea52391aaffa125065695590241ff617/uvicorn-0.52.3.tar.gz",
+      "sha256": "18857b9e6579300be55c91c0a1cfd37d9a2cf0cabea33b88275f199eb73b8b58",
+      "size": 100621
+    },
+    {
+      "name": "uvloop",
+      "version": "0.22.1",
+      "file": "uvloop-0.22.1.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/06/f0/18d39dbd1971d6d62c4629cc7fa67f74821b0dc1f5a77af43719de7936a7/uvloop-0.22.1.tar.gz",
+      "sha256": "6c84bae345b9147082b17371e3dd5d42775bddce91f885499017f4607fdaf39f",
+      "size": 2443250
+    },
+    {
+      "name": "watchfiles",
+      "version": "1.2.0",
+      "file": "watchfiles-1.2.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/cd/41/5e1a4bb12aac5f1493fa1bdc11154eca3b258ca4eba65d39c473fe19d8e9/watchfiles-1.2.0.tar.gz",
+      "sha256": "c995fba777f1ea992f090f9236e9284cf7a5d1a0130dd5a3d82c598cacd76838",
+      "size": 108252
+    },
+    {
+      "name": "wcwidth",
+      "version": "0.9.1",
+      "file": "wcwidth-0.9.1.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/dc/ac/3a943d2792c9bb368aaa8b50121c0f778460ba2d7fbdc0a0366201d9e761/wcwidth-0.9.1.tar.gz",
+      "sha256": "5823209b0d43af322ce698c689380d7c15ca31fa8e6e3be8459f27031bef0af5",
+      "size": 952410
+    },
+    {
+      "name": "websockets",
+      "version": "15.0.1",
+      "file": "websockets-15.0.1.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/21/e6/26d09fab466b7ca9c7737474c52be4f76a40301b08362eb2dbc19dcc16c1/websockets-15.0.1.tar.gz",
+      "sha256": "82544de02076bafba038ce055ee6412d68da13ab47f0c60cab827346de828dee",
+      "size": 177016
+    },
+    {
+      "name": "xxhash",
+      "version": "4.0.0",
+      "file": "xxhash-4.0.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/58/6f/4d42b20b0dc688552f568e356e7d55b8ea18092eb79c78e40a96f59e7e12/xxhash-4.0.0.tar.gz",
+      "sha256": "6b4040b26c73c75e6c12273b0ae237f9235f39cce5fabb683a64e9f20d09df8b",
+      "size": 100993
+    },
+    {
+      "name": "zipp",
+      "version": "4.1.2",
+      "file": "zipp-4.1.2.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/18/05/ba1458dee0ac485b2a01071c1b88f5199fe878a485df482e10e1ef2205cc/zipp-4.1.2.tar.gz",
+      "sha256": "cf474b90b07ea932637e17c6b9479de2b2882900b0d311bdaf4f5c000a15a97f",
+      "size": 27864
+    },
+    {
+      "name": "zstandard",
+      "version": "0.25.0",
+      "file": "zstandard-0.25.0.tar.gz",
+      "source": "https://files.pythonhosted.org/packages/fd/aa/3e0508d5a5dd96529cdc5a97011299056e14c6505b678fd58938792794b1/zstandard-0.25.0.tar.gz",
+      "sha256": "7713e1179d162cf5c7906da876ec2ccb9c3a9dcbdffef0cc7f70c3667a205f0b",
+      "size": 711513
+    },
+    {
+      "file": "caio-0.12.10-github-source.tar.gz",
+      "source": "https://codeload.github.com/mosquito/caio/tar.gz/9e49fd0afac0e00feb8cc535c90106695f2bc902",
+      "sha256": "4f2a9553c66e3efeabcc0ee0f3ca7cf96f43c87877206054a923da1079ad75a4",
+      "size": 189008
+    },
+    {
+      "file": "cffi-2.1.1-github-source.tar.gz",
+      "source": "https://codeload.github.com/python-cffi/cffi/tar.gz/fd33e7700f0ebafe6f30bd5053f13327221b77a2",
+      "sha256": "3c63006cdf332696a1e16b76e0c6aed38c17208e5de26737459ae6125c091482",
+      "size": 540132
+    },
+    {
+      "file": "libffi-3.4.6-tagged-source.tar.gz",
+      "source": "https://codeload.github.com/libffi/libffi/tar.gz/3d0ce1e6fcf19f853894862abcbac0ae78a7be60",
+      "sha256": "148ebda16fc2dde2f0538541e7078ecf24628bbbf716fb5367e047192ebb806f",
+      "size": 598576
+    },
+    {
+      "file": "cryptography-50.0.2-github-source.tar.gz",
+      "source": "https://codeload.github.com/pyca/cryptography/tar.gz/4dda5c7fe4ae71b8925f2551910a0ef959df9c7a",
+      "sha256": "6471dd1d85685ec951a5457b1098161b73cccd165d267a420487ce1256bdd0eb",
+      "size": 58532666
+    },
+    {
+      "file": "openssl-4.0.3.tar.gz",
+      "source": "https://github.com/openssl/openssl/releases/download/openssl-4.0.3/openssl-4.0.3.tar.gz",
+      "sha256": "325b5c806167c13b40b1ffeadfe0248197c00eccc4cf123ec1e28d2d2fd216d9",
+      "size": 55235667
+    },
+    {
+      "file": "pyca-infra-openssl-4.0.3-source.tar.gz",
+      "source": "https://codeload.github.com/pyca/infra/tar.gz/c1802174fe970ea502862b3a391e2519d8f19b2d",
+      "sha256": "cc211f4b22140b118454e382bf7bd37b59fbf81dd195f22bd5472e14f6fe973f",
+      "size": 15513
+    },
+    {
+      "file": "rust-src-1.98.1.tar.xz",
+      "source": "https://static.rust-lang.org/dist/rust-src-1.98.1.tar.xz",
+      "sha256": "5c846ebcebcc7e2e0777a4cdaa12051691593f16a7e94edbae5e6241cc62d98c",
+      "size": 5741168
+    },
+    {
+      "file": "asn1-0.24.1.crate",
+      "source": "https://static.crates.io/crates/asn1/asn1-0.24.1.crate",
+      "sha256": "c9795210620c0cb3f9a7ce4f882808c38e1ef7b347c90591dceae0886e031fb1",
+      "size": 50502
+    },
+    {
+      "file": "asn1_derive-0.24.1.crate",
+      "source": "https://static.crates.io/crates/asn1_derive/asn1_derive-0.24.1.crate",
+      "sha256": "909e307f1cc32bb8bccbd98f446e6d1bf03fa30f7b53a4337da7181ad30fa11a",
+      "size": 9534
+    },
+    {
+      "file": "base64-0.23.0.crate",
+      "source": "https://static.crates.io/crates/base64/base64-0.23.0.crate",
+      "sha256": "b25655df2c3cdd83c5e5b293b88acd880332b2ddadd7c30ac43144fdc0033da9",
+      "size": 93578
+    },
+    {
+      "file": "bitflags-2.13.1.crate",
+      "source": "https://static.crates.io/crates/bitflags/bitflags-2.13.1.crate",
+      "sha256": "b588b76d00fde79687d7646a9b5bdf3cc0f655e0bbd080335a95d7e96f3587da",
+      "size": 51395
+    },
+    {
+      "file": "cc-1.4.0.crate",
+      "source": "https://static.crates.io/crates/cc/cc-1.4.0.crate",
+      "sha256": "5add81bb678e6cb321aff7fa0dc7689ad82b112dbc032cea19f91d6b8e3582b9",
+      "size": 97878
+    },
+    {
+      "file": "cfg-if-1.0.4.crate",
+      "source": "https://static.crates.io/crates/cfg-if/cfg-if-1.0.4.crate",
+      "sha256": "9330f8b2ff13f34540b44e946ef35111825727b38d33286ef986142615121801",
+      "size": 9360
+    },
+    {
+      "file": "find-msvc-tools-0.1.9.crate",
+      "source": "https://static.crates.io/crates/find-msvc-tools/find-msvc-tools-0.1.9.crate",
+      "sha256": "5baebc0774151f905a1a2cc41989300b1e6fbb29aff0ceffa1064fdd3088d582",
+      "size": 31493
+    },
+    {
+      "file": "foreign-types-0.3.2.crate",
+      "source": "https://static.crates.io/crates/foreign-types/foreign-types-0.3.2.crate",
+      "sha256": "f6f339eb8adc052cd2ca78910fda869aefa38d22d5cb648e6485e4d3fc06f3b1",
+      "size": 7504
+    },
+    {
+      "file": "foreign-types-shared-0.1.1.crate",
+      "source": "https://static.crates.io/crates/foreign-types-shared/foreign-types-shared-0.1.1.crate",
+      "sha256": "00b0228411908ca8685dba7fc2cdd70ec9990a6e753e89b6ac91a84c40fbaf4b",
+      "size": 5672
+    },
+    {
+      "file": "heck-0.5.0.crate",
+      "source": "https://static.crates.io/crates/heck/heck-0.5.0.crate",
+      "sha256": "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea",
+      "size": 11517
+    },
+    {
+      "file": "itoa-1.0.18.crate",
+      "source": "https://static.crates.io/crates/itoa/itoa-1.0.18.crate",
+      "sha256": "8f42a60cbdf9a97f5d2305f08a87dc4e09308d1276d28c869c684d7777685682",
+      "size": 15935
+    },
+    {
+      "file": "libc-0.2.189.crate",
+      "source": "https://static.crates.io/crates/libc/libc-0.2.189.crate",
+      "sha256": "3eaf3ede3fee6db1a4c2ee091bf8a8b4dccdc6d17f656fb07896ee72867612f2",
+      "size": 851502
+    },
+    {
+      "file": "once_cell-1.21.4.crate",
+      "source": "https://static.crates.io/crates/once_cell/once_cell-1.21.4.crate",
+      "sha256": "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50",
+      "size": 35010
+    },
+    {
+      "file": "openssl-0.10.81.crate",
+      "source": "https://static.crates.io/crates/openssl/openssl-0.10.81.crate",
+      "sha256": "77823a27f0babb03091cb9ed9ef80af3b39dbc82f97e8fa530374b7dafd87a45",
+      "size": 311187
+    },
+    {
+      "file": "openssl-macros-0.1.1.crate",
+      "source": "https://static.crates.io/crates/openssl-macros/openssl-macros-0.1.1.crate",
+      "sha256": "a948666b637a0f465e8564c73e89d4dde00d72d4d473cc972f390fc3dcee7d9c",
+      "size": 5601
+    },
+    {
+      "file": "openssl-sys-0.9.117.crate",
+      "source": "https://static.crates.io/crates/openssl-sys/openssl-sys-0.9.117.crate",
+      "sha256": "b47e7e6bb2c38cd930d25a23b40fa52e068c10e85f3e03a7f5ba5aaca5713695",
+      "size": 76045
+    },
+    {
+      "file": "pem-4.0.0.crate",
+      "source": "https://static.crates.io/crates/pem/pem-4.0.0.crate",
+      "sha256": "d354a98a3d1251555de99e8fdd8afda05573c31b82f59063a7b0a29b5527f120",
+      "size": 18770
+    },
+    {
+      "file": "pkg-config-0.3.33.crate",
+      "source": "https://static.crates.io/crates/pkg-config/pkg-config-0.3.33.crate",
+      "sha256": "19f132c84eca552bf34cab8ec81f1c1dcc229b811638f9d283dceabe58c5569e",
+      "size": 21590
+    },
+    {
+      "file": "portable-atomic-1.14.0.crate",
+      "source": "https://static.crates.io/crates/portable-atomic/portable-atomic-1.14.0.crate",
+      "sha256": "3d20d5497ef88037a52ff98267d066e7f11fcc5e99bbfbd58a42336193aacec3",
+      "size": 200703
+    },
+    {
+      "file": "proc-macro2-1.0.107.crate",
+      "source": "https://static.crates.io/crates/proc-macro2/proc-macro2-1.0.107.crate",
+      "sha256": "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9",
+      "size": 59588
+    },
+    {
+      "file": "pyo3-0.29.2.crate",
+      "source": "https://static.crates.io/crates/pyo3/pyo3-0.29.2.crate",
+      "sha256": "4688ddedf473e32662b9b067670129a8afb8c18e351482c70d62ba4a88171e8b",
+      "size": 1255741
+    },
+    {
+      "file": "pyo3-build-config-0.29.2.crate",
+      "source": "https://static.crates.io/crates/pyo3-build-config/pyo3-build-config-0.29.2.crate",
+      "sha256": "f41027e41b4bd03f6e60f9f417fe24a6341a6bb744edd62b6f709f2a52ea30e9",
+      "size": 41104
+    },
+    {
+      "file": "pyo3-ffi-0.29.2.crate",
+      "source": "https://static.crates.io/crates/pyo3-ffi/pyo3-ffi-0.29.2.crate",
+      "sha256": "e591a95526fead067432c3b3a33fc74770b87b1e04e73671090d9c2055a2b327",
+      "size": 90029
+    },
+    {
+      "file": "pyo3-macros-0.29.2.crate",
+      "source": "https://static.crates.io/crates/pyo3-macros/pyo3-macros-0.29.2.crate",
+      "sha256": "73225868fc1cd84eef2c3c230ddb91273bf1de46aeb8a4248da76d32a0924a1c",
+      "size": 9044
+    },
+    {
+      "file": "pyo3-macros-backend-0.29.2.crate",
+      "source": "https://static.crates.io/crates/pyo3-macros-backend/pyo3-macros-backend-0.29.2.crate",
+      "sha256": "571575aa3749fa6216757dd47d2a3e7ef360f329a40f0666a9fbd14889024952",
+      "size": 93749
+    },
+    {
+      "file": "quote-1.0.47.crate",
+      "source": "https://static.crates.io/crates/quote/quote-1.0.47.crate",
+      "sha256": "1fbf4db142a473a8d80c26bbf18454ed458bf8d26c8219c331daecfdbd079001",
+      "size": 31622
+    },
+    {
+      "file": "self_cell-1.3.0.crate",
+      "source": "https://static.crates.io/crates/self_cell/self_cell-1.3.0.crate",
+      "sha256": "2ab42ca02749e120097e328d91d415325bdf43b1c72c4c8badf37375fe40a813",
+      "size": 23869
+    },
+    {
+      "file": "shlex-2.0.1.crate",
+      "source": "https://static.crates.io/crates/shlex/shlex-2.0.1.crate",
+      "sha256": "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba",
+      "size": 19332
+    },
+    {
+      "file": "syn-2.0.119.crate",
+      "source": "https://static.crates.io/crates/syn/syn-2.0.119.crate",
+      "sha256": "872831b642d1a07999a962a351ed35b955ea2cfc8f3862091e2a240a84f17297",
+      "size": 307407
+    },
+    {
+      "file": "target-lexicon-0.13.5.crate",
+      "source": "https://static.crates.io/crates/target-lexicon/target-lexicon-0.13.5.crate",
+      "sha256": "adb6935a6f5c20170eeceb1a3835a49e12e19d792f6dd344ccc76a985ca5a6ca",
+      "size": 26928
+    },
+    {
+      "file": "unicode-ident-1.0.24.crate",
+      "source": "https://static.crates.io/crates/unicode-ident/unicode-ident-1.0.24.crate",
+      "sha256": "e6e4313cd5fcd3dad5cafa179702e2b244f760991f45397d14d4ebf38247da75",
+      "size": 49298
+    },
+    {
+      "file": "vcpkg-0.2.15.crate",
+      "source": "https://static.crates.io/crates/vcpkg/vcpkg-0.2.15.crate",
+      "sha256": "accd4ea62f7bb7a82fe23066fb0957d48ef677f6eeb8215f372f52e48bb32426",
+      "size": 228735
+    },
+    {
+      "file": "rpds-py-2026.9.1-github-source.tar.gz",
+      "source": "https://codeload.github.com/crate-py/rpds/tar.gz/fc7a1853152f23ee056c07fc97bb2a63557553ed",
+      "sha256": "4611593e8c259a9c5dbe70d8afe22bde33a0f43e1c68b087421a6009b85ddf90",
+      "size": 64547
+    },
+    {
+      "file": "rust-src-1.99.0.tar.xz",
+      "source": "https://static.rust-lang.org/dist/rust-src-1.99.0.tar.xz",
+      "sha256": "3f1f9b7ed48f4596fc87889b7b3c61747336a55c9c22db1ab0c697e0aadb77aa",
+      "size": 5863232
+    },
+    {
+      "file": "archery-1.2.3.crate",
+      "source": "https://static.crates.io/crates/archery/archery-1.2.3.crate",
+      "sha256": "33ca55ee147b1926dbea904f50fe4902494e97bc742205abbbf10c709e43815f",
+      "size": 19957
+    },
+    {
+      "file": "libc-0.2.177.crate",
+      "source": "https://static.crates.io/crates/libc/libc-0.2.177.crate",
+      "sha256": "2874a2af47a2325c2001a6e6fad9b16a53b802102b528163885171cf92b15976",
+      "size": 792045
+    },
+    {
+      "file": "once_cell-1.21.3.crate",
+      "source": "https://static.crates.io/crates/once_cell/once_cell-1.21.3.crate",
+      "sha256": "42f5e15c9953c5e4ccceeb2e7382a716482c34515315f7b03532b8b4e8393d2d",
+      "size": 34534
+    },
+    {
+      "file": "portable-atomic-1.11.1.crate",
+      "source": "https://static.crates.io/crates/portable-atomic/portable-atomic-1.11.1.crate",
+      "sha256": "f84267b20a16ea918e43c6a88433c2d54fa145c92a811b5b047ccbe153674483",
+      "size": 185506
+    },
+    {
+      "file": "proc-macro2-1.0.103.crate",
+      "source": "https://static.crates.io/crates/proc-macro2/proc-macro2-1.0.103.crate",
+      "sha256": "5ee95bc4ef87b8d5ba32e8b7714ccc834865276eab0aed5c9958d00ec45f49e8",
+      "size": 60024
+    },
+    {
+      "file": "pyo3-0.29.3.crate",
+      "source": "https://static.crates.io/crates/pyo3/pyo3-0.29.3.crate",
+      "sha256": "700d18fa267b73b9b521fd7e13580e2f446916f176cacee1ab63fcc8191f1655",
+      "size": 1261077
+    },
+    {
+      "file": "pyo3-build-config-0.29.3.crate",
+      "source": "https://static.crates.io/crates/pyo3-build-config/pyo3-build-config-0.29.3.crate",
+      "sha256": "7b3fc0c4d08f6bb10e71fe39dfb9e2f59c6eb6854e22ec8092f50c69a4499adb",
+      "size": 41138
+    },
+    {
+      "file": "pyo3-ffi-0.29.3.crate",
+      "source": "https://static.crates.io/crates/pyo3-ffi/pyo3-ffi-0.29.3.crate",
+      "sha256": "dfc0b8e19df29aad7086cf977bb0c2a2f143e30567eb113e9cf72b62ca698330",
+      "size": 91291
+    },
+    {
+      "file": "pyo3-macros-0.29.3.crate",
+      "source": "https://static.crates.io/crates/pyo3-macros/pyo3-macros-0.29.3.crate",
+      "sha256": "6100e8a4b5eba53afaa5ed078364851a0b2499c553a44c31026b929049b49dc6",
+      "size": 9050
+    },
+    {
+      "file": "pyo3-macros-backend-0.29.3.crate",
+      "source": "https://static.crates.io/crates/pyo3-macros-backend/pyo3-macros-backend-0.29.3.crate",
+      "sha256": "6143877a16e82b5a727b7127ff4cd86858a24a28d745d72f43e6f227c7b1bdb3",
+      "size": 95162
+    },
+    {
+      "file": "quote-1.0.42.crate",
+      "source": "https://static.crates.io/crates/quote/quote-1.0.42.crate",
+      "sha256": "a338cc41d27e6cc6dce6cefc13a0729dfbb81c262b1f519331575dd80ef3067f",
+      "size": 31504
+    },
+    {
+      "file": "rpds-1.2.1.crate",
+      "source": "https://static.crates.io/crates/rpds/rpds-1.2.1.crate",
+      "sha256": "e025feb26210bc196b908e72deb063b1b4000754304341cbc168a1e72c857ebc",
+      "size": 75113
+    },
+    {
+      "file": "smallvec-1.15.1.crate",
+      "source": "https://static.crates.io/crates/smallvec/smallvec-1.15.1.crate",
+      "sha256": "67b1b7a3b5fe4f1376887184045fcf45c69e92af734b7aaddc05fb777b6fbd03",
+      "size": 38116
+    },
+    {
+      "file": "syn-2.0.111.crate",
+      "source": "https://static.crates.io/crates/syn/syn-2.0.111.crate",
+      "sha256": "390cc9a294ab71bdb1aa2e99d13be9c753cd2d7bd6560c77118597410c4d2e87",
+      "size": 302117
+    },
+    {
+      "file": "target-lexicon-0.13.3.crate",
+      "source": "https://static.crates.io/crates/target-lexicon/target-lexicon-0.13.3.crate",
+      "sha256": "df7f62577c25e07834649fc3b39fafdc597c0a3527dc1c60129201ccfcbaa50c",
+      "size": 28498
+    },
+    {
+      "file": "triomphe-0.1.16.crate",
+      "source": "https://static.crates.io/crates/triomphe/triomphe-0.1.16.crate",
+      "sha256": "b40688ea6389c8171614b25491f71d4a27946e0c7ce2da1c6de27e25abf1a0ae",
+      "size": 37467
+    },
+    {
+      "file": "unicode-ident-1.0.22.crate",
+      "source": "https://static.crates.io/crates/unicode-ident/unicode-ident-1.0.22.crate",
+      "sha256": "9312f7c4f6ff9069b165498234ce8be658059c6728633667c526e27dc2cf1df5",
+      "size": 47919
+    }
+  ],
+  "notices": [
+    {
+      "file": "GPL-3.0.txt",
+      "size": 35149,
+      "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+    },
+    {
+      "file": "Kerberos-1.22.2-NOTICE.txt",
+      "size": 63690,
+      "sha256": "d37fcb886de2ad1c602f61c99c6893bcbd9a1949f54d9a6bb40d191204eb605e"
+    },
+    {
+      "file": "LGPL-3.0.txt",
+      "size": 7652,
+      "sha256": "e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118"
+    },
+    {
+      "file": "OpenLDAP-2.6.14-COPYRIGHT.txt",
+      "size": 2345,
+      "sha256": "5b4dfc20608c4d5d75573e899569b8ee0e06658ebcf14fa14566e309bcbab14c"
+    },
+    {
+      "file": "OpenLDAP-2.6.14-LICENSE.txt",
+      "size": 2214,
+      "sha256": "310fe25c858a9515fc8c8d7d1f24a67c9496f84a91e0a0e41ea9975b1371e569"
+    },
+    {
+      "file": "OpenSSL-3.5.8-ACKNOWLEDGEMENTS.md",
+      "size": 159,
+      "sha256": "58dee45791f007ced048114717f86672778fe75c551827c57e760861446ce3c3"
+    },
+    {
+      "file": "OpenSSL-3.5.8-AUTHORS.md",
+      "size": 1022,
+      "sha256": "b9f638dfc06b59c2d3b808186c3b30f713805a5db390f5b77b1703ac58acb83e"
+    },
+    {
+      "file": "OpenSSL-3.5.8-LICENSE.txt",
+      "size": 10175,
+      "sha256": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a"
+    },
+    {
+      "file": "OpenSSL-3.6.3-ACKNOWLEDGEMENTS.md",
+      "size": 159,
+      "sha256": "58dee45791f007ced048114717f86672778fe75c551827c57e760861446ce3c3"
+    },
+    {
+      "file": "OpenSSL-3.6.3-AUTHORS.md",
+      "size": 1022,
+      "sha256": "b9f638dfc06b59c2d3b808186c3b30f713805a5db390f5b77b1703ac58acb83e"
+    },
+    {
+      "file": "OpenSSL-3.6.3-LICENSE.txt",
+      "size": 10175,
+      "sha256": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a"
+    },
+    {
+      "file": "PostgreSQL-17.7-COPYRIGHT.txt",
+      "size": 1198,
+      "sha256": "5ed3ce5c9373dff7f98b1fae7a6c7ccd98df7d734d46d24c1bcebf1240be8307"
+    },
+    {
+      "file": "PostgreSQL-18.4-COPYRIGHT.txt",
+      "size": 1198,
+      "sha256": "3d6af92ff8a4c2cdf69afb1cf44edea727922f5cd0cf8b5f72b11cdecac8fdfd"
+    },
+    {
+      "file": "PostgreSQL-18.6-COPYRIGHT.txt",
+      "size": 1198,
+      "sha256": "3d6af92ff8a4c2cdf69afb1cf44edea727922f5cd0cf8b5f72b11cdecac8fdfd"
+    },
+    {
+      "file": "langsmith-0.11.0-LICENSE.txt",
+      "size": 1066,
+      "sha256": "34e0b9842c7a31d34e53bc7eb224e81e07a34996106e029bbc72dea2d449f496"
+    },
+    {
+      "file": "libpg_query-Bison-NOTICE.txt",
+      "size": 1746,
+      "sha256": "d365a921f09d5b9c7091387a9dc775b306934795fbee8417f957a4be005fd45f"
+    },
+    {
+      "file": "libpg_query-LICENSE.txt",
+      "size": 1561,
+      "sha256": "f9352c20940619a380a5e9f23cebe34d8f797cfbd747fc236a7a3e5fc8ef9b41"
+    },
+    {
+      "file": "libpg_query-protobuf-c-NOTICE.txt",
+      "size": 1409,
+      "sha256": "e8185daf5bcd355692052fbdc990ea2d8acef9b4c3a41a32f189f272667e9d6b"
+    },
+    {
+      "file": "libpg_query-xxhash-NOTICE.txt",
+      "size": 1661,
+      "sha256": "20bf2c9b132fe78c4256abb204159403d987af7a45345f1bdde07ecc094bed7f"
+    },
+    {
+      "file": "pglast-7.18-project-header.txt",
+      "size": 299,
+      "sha256": "a0d0331bd41e8e169f80e4767300cbcac30e350a171167b59a044e90c68f2e79"
+    },
+    {
+      "file": "pglast-extracted-notices.json",
+      "size": 1657,
+      "sha256": "72e57e207b7c294084838ce03108fa07646c726a8a9236bbc3e71248c102ea03"
+    },
+    {
+      "file": "caio-threadpool-NOTICE.txt",
+      "sha256": "1c9ff35aab720968516c37124c87cae59abfd07456ff532837962b3423bc06eb",
+      "size": 1411
+    },
+    {
+      "file": "CFFI-Windows-libffi-LICENSE.txt",
+      "sha256": "40a537c7d74baeed3831304e92d1664ababd7ad8a3cf29f11a257c9e47145248",
+      "size": 1060
+    },
+    {
+      "file": "libffi-3.4.6-LICENSE.txt",
+      "sha256": "67894089811f93fca47a76f85e017da6f8582d4ba0905963c6e0f1ad6df7a195",
+      "size": 1132
+    },
+    {
+      "file": "OpenSSL-4.0.3-ACKNOWLEDGEMENTS.md",
+      "sha256": "58dee45791f007ced048114717f86672778fe75c551827c57e760861446ce3c3",
+      "size": 159
+    },
+    {
+      "file": "OpenSSL-4.0.3-AUTHORS.md",
+      "sha256": "b9f638dfc06b59c2d3b808186c3b30f713805a5db390f5b77b1703ac58acb83e",
+      "size": 1022
+    },
+    {
+      "file": "OpenSSL-4.0.3-LICENSE.txt",
+      "sha256": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a",
+      "size": 10175
+    },
+    {
+      "file": "Rust-native-NOTICES.txt",
+      "sha256": "a8917d95565b6da39a67cc3533a05975ebbf126e1e0baca4c2d4f137aa5dddd2",
+      "size": 286556
+    }
+  ],
+  "vendored_sources": [
+    {
+      "file": "swagger-ui-5.36.0-source.tar.gz",
+      "source": "https://codeload.github.com/swagger-api/swagger-ui/tar.gz/d157bfe091710f3a21d4c3be55985293d84b6e57",
+      "sha256": "6bdf69eccb618754d36170fc1ffe213b302569a067eb860d9e690f861ffc5399",
+      "size": 1962542,
+      "purpose": "Upstream Swagger UI source for the locally served documentation assets."
+    },
+    {
+      "file": "swagger-ui-dist-5.36.0.tgz",
+      "source": "https://registry.npmjs.org/swagger-ui-dist/-/swagger-ui-dist-5.36.0.tgz",
+      "sha256": "685a2b38b5d6eab2dbc096a8596db11cc7409cdb671d2e3bec8f9b017d0d566b",
+      "size": 3561877,
+      "purpose": "Original npm distribution containing the exact assets, license and notices shipped by OpsGraph."
+    }
+  ]
+}
